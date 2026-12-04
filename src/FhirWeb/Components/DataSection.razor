@@ -1,0 +1,58 @@
+@* Ein Bereich der Akte: lädt seine Daten selbst (Stream-Rendering) und zeigt Lade-, Leer- oder Fehlerzustand. *@
+@typeparam TItem
+@attribute [StreamRendering]
+@inject ILogger<DataSection<TItem>> Logger
+
+<section class="data-section">
+    <h2>@Title</h2>
+    @if (failed)
+    {
+        <p class="state error">@FhirErrors.Message</p>
+    }
+    else if (items is null)
+    {
+        <p class="state">Wird geladen …</p>
+    }
+    else if (items.Count == 0)
+    {
+        <p class="state">@EmptyText</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table>
+                <thead><tr>@Columns</tr></thead>
+                <tbody>
+                    @foreach (var item in items)
+                    {
+                        <tr>@Row(item)</tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string EmptyText { get; set; } = "";
+    [Parameter, EditorRequired] public Func<Task<List<TItem>>> Load { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment Columns { get; set; } = default!;
+    [Parameter, EditorRequired] public RenderFragment<TItem> Row { get; set; } = default!;
+
+    List<TItem>? items;
+    bool failed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            items = await Load();
+        }
+        catch (Exception ex) when (FhirErrors.IsFhirError(ex))
+        {
+            Logger.LogError(ex, "FHIR-Abfrage für Bereich {Section} fehlgeschlagen", Title);
+            failed = true;
+        }
+    }
+}

@@ -1,0 +1,102 @@
+@page "/patient/{Id}"
+@attribute [StreamRendering]
+@inject FhirRecords Records
+@inject ILogger<Patient> Logger
+
+<PageTitle>@(patient?.Name ?? "Patientenakte")</PageTitle>
+
+@if (invalid)
+{
+    <h1>Patientenakte</h1>
+    <p class="state error">Ungültige Patienten-ID.</p>
+}
+else if (failed)
+{
+    <h1>Patientenakte</h1>
+    <p class="state error">@FhirErrors.Message</p>
+}
+else if (!loaded)
+{
+    <h1>Patientenakte</h1>
+    <p class="state">Wird geladen …</p>
+}
+else if (patient is null)
+{
+    <h1>Patientenakte</h1>
+    <p class="state">Patient nicht gefunden.</p>
+}
+else
+{
+    <h1>@patient.Name</h1>
+    <dl class="patient-head">
+        <div><dt>Geschlecht</dt><dd>@patient.Gender</dd></div>
+        <div><dt>Geburtsdatum</dt><dd>@patient.BirthDate</dd></div>
+        @if (patient.Deceased is not null)
+        {
+            <div><dt>Sterbedatum</dt><dd>@patient.Deceased</dd></div>
+        }
+        <div><dt>Ort</dt><dd>@patient.City</dd></div>
+    </dl>
+
+    <DataSection TItem="ConditionSummary" Title="Diagnosen" EmptyText="Keine Diagnosen vorhanden."
+                 Load="() => Records.GetConditionsAsync(id, default)">
+        <Columns><th>Diagnose</th><th>Status</th><th>Beginn</th><th>Ende</th><th>Anzahl</th></Columns>
+        <Row Context="c"><td>@c.Diagnosis</td><td>@c.Status</td><td>@c.Onset</td><td>@c.Resolved</td><td>@c.Occurrences</td></Row>
+    </DataSection>
+
+    <DataSection TItem="ObservationSummary" Title="Beobachtungen" EmptyText="Keine Beobachtungen vorhanden."
+                 Load="() => Records.GetLatestObservationsAsync(id, default)">
+        <Columns><th>Messgröße</th><th>Wert</th><th>Datum</th></Columns>
+        <Row Context="o"><td>@o.Name</td><td>@o.Value</td><td>@o.Date</td></Row>
+    </DataSection>
+
+    <DataSection TItem="MedicationSummary" Title="Medikation" EmptyText="Keine Medikation vorhanden."
+                 Load="() => Records.GetMedicationsAsync(id, default)">
+        <Columns>
+            <th>Medikament</th><th>Status</th><th>zuletzt verordnet</th><th>erstmals verordnet</th>
+            <th>Verordnungen</th><th>Grund</th><th>Dosierung</th>
+        </Columns>
+        <Row Context="m">
+            <td>@m.Medication</td><td>@m.Status</td><td>@m.LastPrescribed</td><td>@m.FirstPrescribed</td>
+            <td>@m.Prescriptions</td><td>@m.Reason</td><td>@m.Dosage</td>
+        </Row>
+    </DataSection>
+
+    <DataSection TItem="EncounterSummary" Title="Kontakte" EmptyText="Keine Kontakte vorhanden."
+                 Load="() => Records.GetEncountersAsync(id, default)">
+        <Columns><th>Datum</th><th>Art</th><th>Typ</th><th>Grund</th><th>Einrichtung</th><th>Behandler</th></Columns>
+        <Row Context="e">
+            <td>@e.Date</td><td>@e.Class</td><td>@e.Type</td><td>@e.Reason</td><td>@e.Facility</td><td>@e.Practitioner</td>
+        </Row>
+    </DataSection>
+}
+
+@code {
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    string id = "";
+    PatientSummary? patient;
+    bool invalid, failed, loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Ungültige IDs gehen gar nicht erst an den FHIR-Server
+        if (!FhirRecords.TryPatientId(Id, out id))
+        {
+            invalid = true;
+            return;
+        }
+
+        try
+        {
+            patient = await Records.GetPatientAsync(id, default);
+            loaded = true;
+        }
+        catch (Exception ex) when (FhirErrors.IsFhirError(ex))
+        {
+            Logger.LogError(ex, "FHIR-Abfrage für Patient {PatientId} fehlgeschlagen", id);
+            failed = true;
+        }
+    }
+}
