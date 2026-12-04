@@ -8,7 +8,7 @@ var dbPassword = builder.AddParameter("postgres-password", secret: true);
 
 var postgres = builder.AddPostgres("postgres", dbUser, dbPassword)
     .WithDataVolume("medical-consultant-pgdata");
-var hapiDb = postgres.AddDatabase("hapi");
+var hapiDb = postgres.AddDatabase("hapidb", databaseName: "hapi");
 
 var hapi = builder.AddContainer("hapi", "hapiproject/hapi", "latest")
     .WithHttpEndpoint(port: 8080, targetPort: 8080, name: "http")
