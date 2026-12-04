@@ -4,3 +4,6 @@ synthea/overlay/
 bin/
 obj/
 .DS_Store
+/factory/jobs/
+/.worktrees/
+!/factory/bin/
