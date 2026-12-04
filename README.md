@@ -7,25 +7,38 @@ Tool-Calling eine FHIR-Akte abfragt. **Ausschließlich synthetische Daten (Synth
 
 ```
                  ┌──────────────────────────────── macOS (M4, 32 GB) ────────────────────────────────┐
+                 │  Aspire App Host (src/AppHost, `aspire run`) – Dashboard, Podman als Runtime       │
                  │                                                                                    │
   Frage ──►  ┌───┴──────────────────┐  POST /api/chat (messages + tools)   ┌────────────────────────┐ │
              │  FhirAgent (.NET 11) │ ───────────────────────────────────► │  Ollama  :11434        │ │
-             │                      │ ◄─────────────── tool_calls / Antwort│  medgemma2:e4b / 26b   │ │
-             │  AgentLoop           │                                      │  gemma4:26b            │ │
-             │   ├ max. Iterationen │                                      └────────────────────────┘ │
+             │  Ressource fhir-agent│ ◄─────────────── tool_calls / Antwort│  extern, nativ (Metal) │ │
+             │  (Start per Knopf)   │                                      │  medgemma2 / gemma4    │ │
+             │  AgentLoop           │                                      └────────────────────────┘ │
+             │   ├ max. Iterationen │                                                                 │
              │   └ Konsolen-Logging │                                                                 │
              │  FhirTools           │  GET Patient/Condition/Observation/  ┌────────────────────────┐ │
              │   └ Bundle kürzen    │      MedicationRequest/Encounter     │  HAPI FHIR R4  :8080   │ │
-             │                      │ ───────────────────────────────────► │  (Container)           │ │
+             │                      │ ───────────────────────────────────► │  Container `hapi`      │ │
   Antwort ◄──└───┬──────────────────┘ ◄──────────────── FHIR-Bundle (JSON) └──────────┬─────────────┘ │
                  │                                                                    │ JDBC          │
-                 │   Synthea (Java, Region AT) ── FHIR-Transaktions-Bundles ──►  ┌────▼───────────┐   │
-                 │   scripts/generate-patients.ps1 + scripts/load-fhir.ps1      │ PostgreSQL 16  │   │
-                 │                                                              │ Volume         │   │
-                 │                                                              │ hapi-pgdata    │   │
-                 │                                                              └────────────────┘   │
+                 │   Synthea (Java, Region AT) ── FHIR-Transaktions-Bundles ──►  ┌────▼─────────────┐ │
+                 │   scripts/generate-patients.ps1 + scripts/load-fhir.ps1      │ PostgreSQL       │ │
+                 │                                                              │ (Aspire-Image)   │ │
+                 │                                                              │ Volume medical-  │ │
+                 │                                                              │ consultant-pgdata│ │
+                 │                                                              └──────────────────┘ │
                  └────────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+Der **Aspire App Host** (`src/AppHost/`) orchestriert die lokale Infrastruktur:
+
+- **PostgreSQL** mit dem Standard-Image der Aspire-Integration und dem benannten Volume `medical-consultant-pgdata`
+  (Datenbank `hapi`). Benutzer und Passwort sind Secret-Parameter aus den user-secrets.
+- **HAPI FHIR** (R4) als Container auf Port 8080; startet erst, wenn die Datenbank bereit ist, und gilt als healthy,
+  sobald `/fhir/metadata` antwortet.
+- **Ollama** als externer Dienst auf dem Host (`http://localhost:11434`), bewusst kein Container: Container unter
+  macOS haben keinen Metal-Zugriff, die Modelle würden nur auf der CPU laufen.
+- **FhirAgent** als Ressource `fhir-agent`, die nicht automatisch startet, sondern auf Knopfdruck im Dashboard.
 
 **Agent-Loop:** Frage + Tool-Schemas an Ollama → Modell liefert `tool_calls` → `FhirTools` führt FHIR-Suchen aus,
 kürzt die Bundles auf kompaktes JSON (nur relevante Felder, Duplikate zusammengefasst) → Ergebnis als
@@ -41,25 +54,36 @@ kürzt die Bundles auf kompaktes JSON (nur relevante Felder, Duplikate zusammeng
 
 ## Voraussetzungen
 
-- Podman (läuft hier bereits) **oder** Docker Desktop – `compose.yaml` funktioniert mit beiden
-- Ollama ≥ 0.40, Java (für Synthea), .NET 11 SDK, PowerShell 7 (`pwsh`) für die Skripte
+- Podman (Container-Runtime für den App Host)
+- Aspire CLI 17.x: Installation per `curl -sSL https://aspire.dev/install.sh | bash`, prüfen mit `aspire --version`
+- Ollama ≥ 0.40 (nativ auf dem Host), .NET 11 SDK, PowerShell 7 (`pwsh`) für die Skripte, Java (für Synthea)
 - Modelle: `ollama pull medgemma2:e4b`, optional `medgemma2:26b`, `gemma4:26b`
 
 > Alle Befehle unten sind für **pwsh** (Backtick `` ` `` = Zeilenfortsetzung). In zsh vorher `pwsh` starten.
 
+## Secrets setzen (einmalig)
+
+Die DB-Zugangsdaten sind Secret-Parameter des App Hosts und liegen in den user-secrets, nicht im Repo:
+
+```powershell
+dotnet user-secrets set "Parameters:postgres-user" "<benutzer>" --project src/AppHost
+dotnet user-secrets set "Parameters:postgres-password" "<passwort>" --project src/AppHost
+```
+
+> PostgreSQL übernimmt Benutzer und Passwort nur beim ersten Anlegen des Volumes. Ein später geändertes Passwort
+> greift erst, wenn das Volume neu angelegt wird (siehe „Daten zurücksetzen“).
+
 ## Start / Stop
 
 ```powershell
-# FHIR-Server starten (erster Start ~1–2 min bis Schema angelegt)
-podman compose up -d
-# bereit, wenn das CapabilityStatement kommt:
+# App Host aus dem Repo-Root starten (erster HAPI-Start ~1–2 min bis Schema angelegt);
+# die Dashboard-URL (mit Login-Token) steht in der Konsolenausgabe
+aspire run
+
+# bereit, wenn das CapabilityStatement kommt (oder `hapi` im Dashboard healthy ist):
 Invoke-RestMethod http://localhost:8080/fhir/metadata | Select-Object fhirVersion, status
 
-# stoppen (Daten bleiben im Volume)
-podman compose stop
-
-# komplett entfernen inkl. Daten
-podman compose down -v
+# stoppen: Ctrl+C im Terminal von `aspire run` (Daten bleiben im Volume)
 ```
 
 Web-UI von HAPI: <http://localhost:8080>
@@ -70,6 +94,29 @@ Web-UI von HAPI: <http://localhost:8080>
 ./scripts/generate-patients.ps1 -Count 50 -Region Wien
 ./scripts/load-fhir.ps1
 ```
+
+## Daten zurücksetzen
+
+```powershell
+# App Host stoppen (Ctrl+C), dann:
+podman volume rm medical-consultant-pgdata
+aspire run
+./scripts/load-fhir.ps1
+```
+
+## Umstieg von der alten compose-Installation
+
+Früher liefen HAPI und PostgreSQL 16 über `compose.yaml` mit dem Volume `hapi-pgdata`. Dieses Volume wird nicht
+übernommen: Der App Host nutzt das aktuelle Standard-Image der Aspire-Integration (eine neuere PostgreSQL-Hauptversion,
+die das Datenformat von 16 nicht direkt lesen kann) und andere Zugangsdaten. Die Daten sind synthetisch und lassen sich
+neu laden. Alte Container und Volume einmalig entfernen (Port 8080 muss frei sein):
+
+```powershell
+podman rm -f hapi-fhir hapi-postgres
+podman volume rm medical-consultant_hapi-pgdata   # Name prüfen: podman volume ls
+```
+
+Danach Secrets setzen, `aspire run` starten und die Testdaten neu laden (`./scripts/load-fhir.ps1`).
 
 ## Agent ausführen
 
@@ -90,6 +137,13 @@ dotnet run -- `
 # interaktiv
 dotnet run
 ```
+
+Aus dem Dashboard: Ressource `fhir-agent` starten. Sie stellt die Frage aus `Parameters:agent-question`
+(`src/AppHost/appsettings.json`), schreibt Antwort und Tool-Calls ins Log und beendet sich.
+
+Die Basis-URLs kommen aus `--fhir`/`--ollama`, sonst aus den Umgebungsvariablen `FHIR_URL`/`OLLAMA_URL`
+(setzt der App Host), sonst aus den Defaults `http://localhost:8080/fhir/` bzw. `http://localhost:11434`.
+Ein `dotnet run` ohne URL-Argumente funktioniert daher neben dem laufenden App Host.
 
 Weitere Optionen: `dotnet run -- --help` (`--think`, `--verbose`, `--max-iterations`, `--num-ctx`, …).
 
