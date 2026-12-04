@@ -54,7 +54,8 @@ ESCALATE if any of them fails, or if the change:
 - changes what clinical data the FHIR tools return or how they trim it (the
   model's answers depend on it), adds write access to FHIR, or changes the
   system prompt's clinical guidance;
-- changes `compose.yaml`, container images or volumes;
+- changes infrastructure (`compose.yaml` or the Aspire App Host in
+  `src/AppHost/`), container images, volumes or secret handling;
 - rests on a spec Assumption that is really a product or business decision, such
   as pricing, public copy about the business, or what is free versus paid.
 

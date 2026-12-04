@@ -42,7 +42,7 @@ This project's hot spots:
 - **Patient data**: synthetic Synthea data only. No real patient data in code,
   fixtures, logs or `results/`.
 - **Scripts and containers**: `scripts/*.ps1` downloads and file paths;
-  `compose.yaml` ports and the local-only default credentials (they must not
+  `compose.yaml` or `src/AppHost/` ports, secrets and any local-only default credentials (they must not
   spread to anything non-local).
 
 General:

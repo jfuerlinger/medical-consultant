@@ -26,5 +26,15 @@ pwsh -NoProfile -NonInteractive -Command '
   if ($failed) { exit 1 }
 '
 
-# compose.yaml must be valid.
-podman compose config >/dev/null
+# Infrastructure: a branch has compose.yaml (validate it) or the Aspire App Host
+# that replaces it. Having neither fails.
+if [[ -f compose.yaml ]]; then
+  podman compose config >/dev/null
+else
+  # aspire.config.json must point at a tracked *AppHost.csproj (built above).
+  apphost=$(python3 -c 'import json; print(json.load(open("aspire.config.json"))["appHost"]["path"])')
+  if [[ $apphost != *AppHost.csproj ]] || ! git ls-files --error-unmatch -- "$apphost" >/dev/null; then
+    echo "aspire.config.json does not point at a tracked *AppHost.csproj: $apphost" >&2
+    exit 1
+  fi
+fi
