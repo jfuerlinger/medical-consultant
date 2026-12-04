@@ -30,6 +30,10 @@ Tool-Calling eine FHIR-Akte abfragt. **Ausschließlich synthetische Daten (Synth
                  └────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+Daneben läuft im App Host die Web-UI **FhirWeb** (Ressource `fhir-web`, <http://localhost:5280>). Sie liest per
+GET dieselben FHIR-Ressourcen wie die `FhirTools` und nutzt dafür die gemeinsame Bibliothek `src/FhirData/`
+(FHIR-Client und Aufbereitung), sodass Agent und UI dieselben Daten gleich zeigen.
+
 Der **Aspire App Host** (`src/AppHost/`) orchestriert die lokale Infrastruktur:
 
 - **PostgreSQL** mit dem Standard-Image der Aspire-Integration und dem benannten Volume `medical-consultant-pgdata`
@@ -39,6 +43,7 @@ Der **Aspire App Host** (`src/AppHost/`) orchestriert die lokale Infrastruktur:
 - **Ollama** als externer Dienst auf dem Host (`http://localhost:11434`), bewusst kein Container: Container unter
   macOS haben keinen Metal-Zugriff, die Modelle würden nur auf der CPU laufen.
 - **FhirAgent** als Ressource `fhir-agent`, die nicht automatisch startet, sondern auf Knopfdruck im Dashboard.
+- **FhirWeb** als Ressource `fhir-web` (Web-UI, siehe unten), startet automatisch, sobald HAPI healthy ist.
 
 **Agent-Loop:** Frage + Tool-Schemas an Ollama → Modell liefert `tool_calls` → `FhirTools` führt FHIR-Suchen aus,
 kürzt die Bundles auf kompaktes JSON (nur relevante Felder, Duplikate zusammengefasst) → Ergebnis als
@@ -155,14 +160,38 @@ Ein Patient mit Diabetes/Hypertonie lässt sich so finden:
     ForEach-Object { "$($_.id)  $($_.name[0].given -join ' ') $($_.name[0].family)" }
 ```
 
+## Web-UI
+
+`src/FhirWeb/` ist eine Blazor-Web-App (statisches Server-Rendering, kein JavaScript-Framework), die die FHIR-Daten
+**nur lesend** anzeigt:
+
+- **Patientenliste** (`/`): die ersten 20 Patienten bzw. die Namenssuche (mehrere Wörter = alle müssen passen),
+  höchstens 20 Treffer, mit Name, Geschlecht, Geburtsdatum, Sterbedatum und Ort.
+- **Akte** (`/patient/{id}`): Stammdaten und die Bereiche Diagnosen, Beobachtungen (letzter Wert je Messgröße),
+  Medikation und die 20 neuesten Kontakte, aufbereitet wie die Agent-Tools.
+
+Start mit dem App Host: `aspire run`, dann läuft die Ressource `fhir-web` unter <http://localhost:5280>.
+Einzeln neben einem laufenden HAPI (Default `http://localhost:8080/fhir/`, sonst `FHIR_URL` setzen):
+
+```powershell
+dotnet run --project src/FhirWeb
+```
+
+Die UI lauscht nur auf localhost, hat kein Login und schreibt nichts nach FHIR. Jede Seite trägt den Hinweis
+„Synthetische Daten – kein Medizinprodukt, keine klinischen Entscheidungen“: Sie ist ausschließlich für die
+synthetischen Synthea-Daten gedacht. Ist der FHIR-Server nicht erreichbar, zeigt sie einen Fehlertext; Details stehen
+nur im Server-Log.
+
 ## Tests
 
 ```powershell
 dotnet test tests/FhirAgent.Tests/FhirAgent.Tests.csproj
 ```
 
-Die xUnit-Tests prüfen `FhirTools` gegen einen gefälschten FHIR-Server mit synthetischen Bundles;
-dafür müssen weder der FHIR-Server noch Ollama laufen.
+Die xUnit-Tests prüfen `FhirTools` (`FhirToolsTests`) und die gemeinsame Aufbereitung `FhirRecords` aus
+`src/FhirData/` (`FhirRecordsTests`: Patientensuche, Einzelpatient, ID-Prüfung, Diagnosen, Beobachtungen, Medikation,
+Kontakte, Serverfehler) gegen einen gefälschten FHIR-Server mit synthetischen Bundles; dafür müssen weder der
+FHIR-Server noch Ollama laufen.
 
 ## Ausblick: Übertragung auf Azure (nicht umgesetzt)
 
