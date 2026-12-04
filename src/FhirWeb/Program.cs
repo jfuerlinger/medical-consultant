@@ -4,6 +4,10 @@ using FhirWeb.Components;
 // Nur lesende Web-UI für die FHIR-Akte: statisches SSR mit Stream-Rendering, nur localhost (launchSettings), kein Login.
 var builder = WebApplication.CreateBuilder(args);
 
+// Statische Assets (app.css, blazor.web.js) auch ohne Development-Umgebung aus dem Build-Output ausliefern,
+// z. B. bei `dotnet run --no-launch-profile`; sonst fehlen sie bzw. kommen komprimiert leer an
+builder.WebHost.UseStaticWebAssets();
+
 builder.Services.AddRazorComponents();
 
 // Basis-URL aus FHIR_URL (setzt der App Host), sonst der lokale HAPI. Ohne "/" am Ende fiele "fhir/" bei relativen URLs weg.
