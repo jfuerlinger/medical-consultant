@@ -27,7 +27,7 @@ else if (patients.Count == 0)
 }
 else
 {
-    <div class="table-scroll">
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Patienten">
         <table>
             <thead>
                 <tr><th>Name</th><th>Geschlecht</th><th>Geburtsdatum</th><th>Sterbedatum</th><th>Ort</th></tr>
@@ -38,8 +38,8 @@ else
                     <tr>
                         <td><a href="@($"patient/{Uri.EscapeDataString(p.Id ?? "")}")">@p.Name</a></td>
                         <td>@p.Gender</td>
-                        <td>@p.BirthDate</td>
-                        <td>@p.Deceased</td>
+                        <td class="date">@p.BirthDate</td>
+                        <td class="date">@p.Deceased</td>
                         <td>@p.City</td>
                     </tr>
                 }

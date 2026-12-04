@@ -139,3 +139,8 @@ th {
 td {
     overflow-wrap: normal;
 }
+
+/* Datumswerte nie umbrechen; zu breite Tabellen scrollen im Container */
+td.date {
+    white-space: nowrap;
+}

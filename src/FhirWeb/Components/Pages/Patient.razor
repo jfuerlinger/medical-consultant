@@ -41,13 +41,13 @@ else
     <DataSection TItem="ConditionSummary" Title="Diagnosen" EmptyText="Keine Diagnosen vorhanden."
                  Load="() => Records.GetConditionsAsync(id, default)">
         <Columns><th>Diagnose</th><th>Status</th><th>Beginn</th><th>Ende</th><th>Anzahl</th></Columns>
-        <Row Context="c"><td>@c.Diagnosis</td><td>@c.Status</td><td>@c.Onset</td><td>@c.Resolved</td><td>@c.Occurrences</td></Row>
+        <Row Context="c"><td>@c.Diagnosis</td><td>@c.Status</td><td class="date">@c.Onset</td><td class="date">@c.Resolved</td><td>@c.Occurrences</td></Row>
     </DataSection>
 
     <DataSection TItem="ObservationSummary" Title="Beobachtungen" EmptyText="Keine Beobachtungen vorhanden."
                  Load="() => Records.GetLatestObservationsAsync(id, default)">
         <Columns><th>Messgröße</th><th>Wert</th><th>Datum</th></Columns>
-        <Row Context="o"><td>@o.Name</td><td>@o.Value</td><td>@o.Date</td></Row>
+        <Row Context="o"><td>@o.Name</td><td>@o.Value</td><td class="date">@o.Date</td></Row>
     </DataSection>
 
     <DataSection TItem="MedicationSummary" Title="Medikation" EmptyText="Keine Medikation vorhanden."
@@ -57,7 +57,7 @@ else
             <th>Verordnungen</th><th>Grund</th><th>Dosierung</th>
         </Columns>
         <Row Context="m">
-            <td>@m.Medication</td><td>@m.Status</td><td>@m.LastPrescribed</td><td>@m.FirstPrescribed</td>
+            <td>@m.Medication</td><td>@m.Status</td><td class="date">@m.LastPrescribed</td><td class="date">@m.FirstPrescribed</td>
             <td>@m.Prescriptions</td><td>@m.Reason</td><td>@m.Dosage</td>
         </Row>
     </DataSection>
@@ -66,7 +66,7 @@ else
                  Load="() => Records.GetEncountersAsync(id, default)">
         <Columns><th>Datum</th><th>Art</th><th>Typ</th><th>Grund</th><th>Einrichtung</th><th>Behandler</th></Columns>
         <Row Context="e">
-            <td>@e.Date</td><td>@e.Class</td><td>@e.Type</td><td>@e.Reason</td><td>@e.Facility</td><td>@e.Practitioner</td>
+            <td class="date">@e.Date</td><td>@e.Class</td><td>@e.Type</td><td>@e.Reason</td><td>@e.Facility</td><td>@e.Practitioner</td>
         </Row>
     </DataSection>
 }
