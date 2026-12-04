@@ -366,14 +366,16 @@ public class FhirToolsTests
     }
 
     [Fact]
-    public async Task GetEncounters_25InBundle_ReturnsAtMost20()
+    public async Task GetEncounters_25InBundle_ReturnsNewest20()
     {
         var start = new DateTime(2024, 6, 1);
         handler.Respond("Encounter", Enumerable.Range(0, 25).Select(i => Encounter(start.AddDays(-i).ToString("yyyy-MM-dd"))).ToArray());
 
         var result = await Execute("get_encounters", new() { ["patient_id"] = "123" });
 
-        Assert.True(result["encounters"]!.AsArray().Count <= 20);
+        var encounters = result["encounters"]!.AsArray();
+        Assert.Equal(20, encounters.Count);
+        Assert.Equal("2024-06-01", Str(encounters[0]!["date"]));
     }
 
     // ───────────────────────────── Fehler ─────────────────────────────
