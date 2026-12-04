@@ -4,6 +4,7 @@ LLM tool-calling against a HAPI FHIR R4 server, synthetic Synthea data only
 (never real patient data). Details and architecture: `README.md` (German).
 
 - `src/FhirAgent/` – .NET 11 console app (agent loop, FHIR tools, Ollama client)
+- `tests/FhirAgent.Tests/` – xUnit tests for `FhirTools` against a fake FHIR handler
 - `scripts/` – PowerShell 7: generate and load test patients
 - `compose.yaml` – HAPI FHIR + PostgreSQL
 - `results/` – model comparison reports
@@ -21,7 +22,7 @@ ports, so don't start a second stack from a worktree.
 `bash factory/checks.sh` from the repo or worktree root. It runs:
 
 - `dotnet build <project>` for every tracked `*.csproj`
-- `dotnet test <project>` for every tracked `*Tests.csproj` (none yet)
+- `dotnet test <project>` for every tracked `*Tests.csproj`
 - a PowerShell parse check of every tracked `*.ps1`
 - `podman compose config`
 

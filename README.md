@@ -101,6 +101,15 @@ Ein Patient mit Diabetes/Hypertonie lässt sich so finden:
     ForEach-Object { "$($_.id)  $($_.name[0].given -join ' ') $($_.name[0].family)" }
 ```
 
+## Tests
+
+```powershell
+dotnet test tests/FhirAgent.Tests/FhirAgent.Tests.csproj
+```
+
+Die xUnit-Tests prüfen `FhirTools` gegen einen gefälschten FHIR-Server mit synthetischen Bundles;
+dafür müssen weder der FHIR-Server noch Ollama laufen.
+
 ## Ausblick: Übertragung auf Azure (nicht umgesetzt)
 
 | Lokal | Azure |
