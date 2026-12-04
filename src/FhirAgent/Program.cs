@@ -16,9 +16,9 @@ var agentOptions = new AgentOptions(
     Think: opts.ContainsKey("think"));
 Log.Verbose = opts.ContainsKey("verbose");
 
-using var fhirHttp = new HttpClient { BaseAddress = new Uri(Get("fhir", "http://localhost:8080/fhir/")), Timeout = TimeSpan.FromSeconds(60) };
+using var fhirHttp = new HttpClient { BaseAddress = new Uri(Url("fhir", "FHIR_URL", "http://localhost:8080/fhir/")), Timeout = TimeSpan.FromSeconds(60) };
 fhirHttp.DefaultRequestHeaders.Accept.ParseAdd("application/fhir+json");
-using var ollamaHttp = new HttpClient { BaseAddress = new Uri(Get("ollama", "http://localhost:11434")), Timeout = TimeSpan.FromMinutes(10) };
+using var ollamaHttp = new HttpClient { BaseAddress = new Uri(Url("ollama", "OLLAMA_URL", "http://localhost:11434")), Timeout = TimeSpan.FromMinutes(10) };
 
 var agent = new AgentLoop(new OllamaClient(ollamaHttp), new FhirTools(new FhirClient(fhirHttp)), agentOptions);
 using var cts = new CancellationTokenSource();
@@ -67,6 +67,8 @@ return runs.All(r => r.Error is null) ? 0 : 1;
 
 // ─── Helfer ──────────────────────────────────────────────────────────────────
 string Get(string key, string fallback) => opts.TryGetValue(key, out var v) ? v : fallback;
+string Url(string key, string envVar, string fallback) =>
+    ServiceUrls.Resolve(opts.GetValueOrDefault(key), Environment.GetEnvironmentVariable(envVar), fallback);
 
 static Dictionary<string, string> ParseArgs(string[] args)
 {
@@ -118,7 +120,7 @@ static void WriteReport(List<AgentRun> runs, AgentOptions options)
 static string FindRepoRoot()
 {
     var dir = new DirectoryInfo(AppContext.BaseDirectory);
-    while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "compose.yaml"))) dir = dir.Parent;
+    while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "AGENTS.md"))) dir = dir.Parent;
     return dir?.FullName ?? Directory.GetCurrentDirectory();
 }
 
@@ -136,7 +138,7 @@ static void PrintHelp() => Console.WriteLine("""
       --temperature <x>          Default: 0.1
       --think                    Thinking-Modus des Modells aktivieren
       --verbose                  Tool-Ergebnisse ungekürzt loggen
-      --fhir <url>               Default: http://localhost:8080/fhir/
-      --ollama <url>             Default: http://localhost:11434
+      --fhir <url>               Env: FHIR_URL, Default: http://localhost:8080/fhir/
+      --ollama <url>             Env: OLLAMA_URL, Default: http://localhost:11434
     Ohne --question/--patient: interaktiver Modus.
     """);
