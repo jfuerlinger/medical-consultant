@@ -1,0 +1,76 @@
+@page "/"
+@attribute [StreamRendering]
+@inject FhirRecords Records
+@inject ILogger<Home> Logger
+
+<PageTitle>Patienten</PageTitle>
+
+<h1>Patienten</h1>
+
+<form method="get" class="search">
+    <label for="q">Name</label>
+    <input id="q" name="q" type="search" value="@Q" />
+    <button type="submit">Suchen</button>
+</form>
+
+@if (failed)
+{
+    <p class="state error">@FhirErrors.Message</p>
+}
+else if (patients is null)
+{
+    <p class="state">Wird geladen …</p>
+}
+else if (patients.Count == 0)
+{
+    <p class="state">Keine Patienten gefunden.</p>
+}
+else
+{
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Patienten">
+        <table>
+            <thead>
+                <tr><th>Name</th><th>Geschlecht</th><th>Geburtsdatum</th><th>Sterbedatum</th><th>Ort</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var p in patients)
+                {
+                    <tr>
+                        <td><a href="@($"patient/{Uri.EscapeDataString(p.Id ?? "")}")">@p.Name</a></td>
+                        <td>@p.Gender</td>
+                        <td class="date">@p.BirthDate</td>
+                        <td class="date">@p.Deceased</td>
+                        <td>@p.City</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (patients.Count == Limit)
+    {
+        <p class="state">Es werden höchstens @Limit Patienten angezeigt. Suche verfeinern.</p>
+    }
+}
+
+@code {
+    const int Limit = 20;
+
+    [SupplyParameterFromQuery(Name = "q")]
+    public string? Q { get; set; }
+
+    List<PatientSummary>? patients;
+    bool failed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            patients = await Records.SearchPatientsAsync(Q, Limit, default);
+        }
+        catch (Exception ex) when (FhirErrors.IsFhirError(ex))
+        {
+            Logger.LogError(ex, "FHIR-Abfrage für die Patientenliste fehlgeschlagen");
+            failed = true;
+        }
+    }
+}

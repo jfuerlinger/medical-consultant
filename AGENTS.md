@@ -4,17 +4,25 @@ LLM tool-calling against a HAPI FHIR R4 server, synthetic Synthea data only
 (never real patient data). Details and architecture: `README.md` (German).
 
 - `src/AppHost/` – Aspire App Host: PostgreSQL + HAPI FHIR containers, Ollama
-  (external), FhirAgent (explicit start); `aspire.config.json` points at it
+  (external), FhirWeb (auto start), FhirAgent (explicit start);
+  `aspire.config.json` points at it
+- `src/FhirData/` – class library shared by agent and UI: FHIR client and the
+  record preparation (`FhirRecords`, `FhirFormat`, patient-ID validation)
 - `src/FhirAgent/` – .NET 11 console app (agent loop, FHIR tools, Ollama client)
-- `tests/FhirAgent.Tests/` – xUnit tests for `FhirTools` (fake FHIR handler) and `ServiceUrls`
+- `src/FhirWeb/` – read-only Blazor web UI (static SSR + stream rendering),
+  resource `fhir-web`, http://localhost:5280 only
+- `tests/FhirAgent.Tests/` – xUnit tests for `FhirTools`, `FhirRecords` (fake
+  FHIR handler) and `ServiceUrls`
 - `scripts/` – PowerShell 7: generate and load test patients
 - `results/` – model comparison reports
 
 ## Setup
 
 A fresh checkout needs no env files. Requires the .NET 11 SDK, PowerShell 7,
-Podman and the Aspire CLI 17.x; `dotnet build` restores dependencies. There is
-no dev server and no web UI of our own. Running the agent needs Ollama and the
+Podman and the Aspire CLI 17.x; `dotnet build` restores dependencies. The web
+UI runs standalone with `dotnet run --project src/FhirWeb` (http://localhost:5280,
+override with `--urls`) and needs a FHIR server (`FHIR_URL`, default
+http://localhost:8080/fhir/) to show data. Running the agent needs Ollama and the
 FHIR server (`aspire run` from the repo root, port 8080, after setting the DB
 secrets `Parameters:postgres-user`/`Parameters:postgres-password` with
 `dotnet user-secrets set ... --project src/AppHost`); builds and checks need

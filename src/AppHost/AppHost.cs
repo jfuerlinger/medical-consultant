@@ -1,5 +1,5 @@
 // Aspire App Host: PostgreSQL + HAPI FHIR (R4) als Container, Ollama extern auf dem Host,
-// FhirAgent auf Knopfdruck im Dashboard. Start: `aspire run` im Repo-Root.
+// FhirWeb automatisch, FhirAgent auf Knopfdruck im Dashboard. Start: `aspire run` im Repo-Root.
 var builder = DistributedApplication.CreateBuilder(args);
 
 // DB-Zugangsdaten aus user-secrets (Parameters:postgres-user / Parameters:postgres-password)
@@ -35,5 +35,10 @@ builder.AddDotnetProject("fhir-agent", "../FhirAgent/FhirAgent.csproj")
     .WithEnvironment("FHIR_URL", ReferenceExpression.Create($"{hapi.GetEndpoint("http")}/fhir/"))
     .WithEnvironment("OLLAMA_URL", ollama)
     .WithArgs("--question", agentQuestion);
+
+// Nur lesende Web-UI (http://localhost:5280 laut launchSettings), startet, sobald HAPI healthy ist
+builder.AddDotnetProject("fhir-web", "../FhirWeb/FhirWeb.csproj")
+    .WaitFor(hapi)
+    .WithEnvironment("FHIR_URL", ReferenceExpression.Create($"{hapi.GetEndpoint("http")}/fhir/"));
 
 builder.Build().Run();

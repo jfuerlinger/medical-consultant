@@ -15,10 +15,12 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/FhirAgent/FhirAgent.csproj" />
+    <ProjectReference Include="../../src/FhirData/FhirData.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="FhirData" />
   </ItemGroup>
 
 </Project>
