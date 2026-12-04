@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using FhirData;
+using static FhirData.FhirFormat;
 
 namespace FhirAgent;
 
@@ -11,7 +13,9 @@ namespace FhirAgent;
 public sealed class FhirTools(FhirClient fhir)
 {
     const int MaxSeriesPoints = 40;
-    const int MaxEncounters = 20;
+    const int MaxEncounters = FhirRecords.MaxEncounters;
+
+    readonly FhirRecords records = new(fhir);
 
     static readonly JsonSerializerOptions Compact = new()
     {
@@ -86,82 +90,60 @@ public sealed class FhirTools(FhirClient fhir)
 
     async Task<object> SearchPatientAsync(string name, CancellationToken ct)
     {
-        // Mehrere "name"-Parameter = UND-Verknüpfung, jeder Teil muss auf einen Namensteil passen
-        var query = string.Join("&", name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Select(part => "name=" + Uri.EscapeDataString(part)));
-        var patients = await fhir.SearchAsync($"Patient?{query}&_count=10", ct, maxResources: 10);
+        var patients = await records.SearchPatientsAsync(name, 10, ct);
 
         return new
         {
             count = patients.Count,
             patients = patients.Select(p => new
             {
-                patient_id = Str(p, "id"),
-                name = PersonName(p),
-                gender = Str(p, "gender"),
-                birth_date = Str(p, "birthDate"),
-                deceased = Str(p, "deceasedDateTime")?[..10],
-                city = p["address"]?[0]?["city"]?.GetValue<string>(),
+                patient_id = p.Id,
+                name = p.Name,
+                gender = p.Gender,
+                birth_date = p.BirthDate,
+                deceased = p.Deceased,
+                city = p.City,
             }),
         };
     }
 
     async Task<object> GetConditionsAsync(string patientId, CancellationToken ct)
     {
-        var conditions = await fhir.SearchAsync($"Condition?patient={patientId}&_count=200", ct);
-
-        // Synthea legt chronische Diagnosen oft mehrfach an → pro Code zusammenfassen
-        var grouped = conditions
-            .GroupBy(c => Code(c["code"]) ?? Text(c["code"]))
-            .Select(g =>
+        var conditions = (await records.GetConditionsAsync(patientId, ct))
+            .Select(c => new
             {
-                var latest = g.OrderByDescending(c => Str(c, "onsetDateTime")).First();
-                return new
-                {
-                    diagnosis = Text(latest["code"]),
-                    snomed = Code(latest["code"]),
-                    status = Code(latest["clinicalStatus"]),
-                    onset = Date(Str(latest, "onsetDateTime")),
-                    resolved = Date(Str(latest, "abatementDateTime")),
-                    occurrences = g.Count() > 1 ? g.Count() : (int?)null,
-                };
+                diagnosis = c.Diagnosis,
+                snomed = c.Snomed,
+                status = c.Status,
+                onset = c.Onset,
+                resolved = c.Resolved,
+                occurrences = c.Occurrences,
             })
-            .OrderBy(c => c.status == "active" ? 0 : 1)
-            .ThenByDescending(c => c.onset)
             .ToList();
 
-        return new { count = grouped.Count, conditions = grouped };
+        return new { count = conditions.Count, conditions };
     }
 
     async Task<object> GetObservationsAsync(string patientId, string? loinc, string? dateFrom, CancellationToken ct)
     {
-        var url = $"Observation?patient={patientId}&_sort=-date&_count=200";
-        if (loinc is not null)
-        {
-            loinc = LoincAliases.GetValueOrDefault(loinc, loinc);
-            url += "&code=http://loinc.org|" + Uri.EscapeDataString(loinc);
-        }
-        if (dateFrom is not null)
-        {
-            if (!DateOnly.TryParse(dateFrom, CultureInfo.InvariantCulture, out _))
-                throw new ArgumentException($"date_from '{dateFrom}' ist kein Datum im Format YYYY-MM-DD.");
-            url += "&date=ge" + dateFrom;
-        }
-
-        var observations = await fhir.SearchAsync(url, ct);
+        if (dateFrom is not null && !DateOnly.TryParse(dateFrom, CultureInfo.InvariantCulture, out _))
+            throw new ArgumentException($"date_from '{dateFrom}' ist kein Datum im Format YYYY-MM-DD.");
 
         if (loinc is null)
         {
-            // Übersicht: nur der jüngste Wert je Messgröße (Liste ist bereits nach Datum absteigend sortiert)
-            var latest = observations
-                .GroupBy(o => Code(o["code"]))
-                .Select(g => g.First())
-                .Select(o => new { name = Text(o["code"]), loinc = Code(o["code"]), date = Date(Str(o, "effectiveDateTime")), value = Value(o) })
-                .Where(o => o.value is not null)
+            // Übersicht: nur der jüngste Wert je Messgröße
+            var latest = (await records.GetLatestObservationsAsync(patientId, ct, dateFrom))
+                .Select(o => new { name = o.Name, loinc = o.Loinc, date = o.Date, value = o.Value })
                 .ToList();
             return new { mode = "latest value per measurement", count = latest.Count, observations = latest };
         }
 
+        loinc = LoincAliases.GetValueOrDefault(loinc, loinc);
+        var url = $"Observation?patient={patientId}&_sort=-date&_count=200&code=http://loinc.org|" + Uri.EscapeDataString(loinc);
+        if (dateFrom is not null)
+            url += "&date=ge" + dateFrom;
+
+        var observations = await fhir.SearchAsync(url, ct);
         var series = observations
             .Select(o => new { date = Date(Str(o, "effectiveDateTime")), value = Value(o) })
             .ToList();
@@ -178,35 +160,17 @@ public sealed class FhirTools(FhirClient fhir)
 
     async Task<object> GetMedicationsAsync(string patientId, CancellationToken ct)
     {
-        // Diagnosen mitladen, um reasonReference (Condition/xyz) in Klartext aufzulösen
-        var requestsTask = fhir.SearchAsync($"MedicationRequest?patient={patientId}&_sort=-authoredon&_count=200", ct);
-        var conditionsTask = fhir.SearchAsync($"Condition?patient={patientId}&_count=200&_elements=code", ct);
-        await Task.WhenAll(requestsTask, conditionsTask);
-
-        var conditionNames = conditionsTask.Result.ToDictionary(c => "Condition/" + Str(c, "id"), c => Text(c["code"]));
-
-        // Wiederholte Verordnungen desselben Medikaments zusammenfassen
-        var meds = requestsTask.Result
-            .GroupBy(m => (Text(m["medicationCodeableConcept"]), Str(m, "status")))
-            .Select(g =>
+        var meds = (await records.GetMedicationsAsync(patientId, ct))
+            .Select(m => new
             {
-                var latest = g.First(); // bereits nach authoredOn absteigend sortiert
-                return new
-                {
-                    medication = g.Key.Item1,
-                    status = g.Key.Item2,
-                    last_prescribed = Date(Str(latest, "authoredOn")),
-                    first_prescribed = g.Count() > 1 ? Date(Str(g.Last(), "authoredOn")) : null,
-                    prescriptions = g.Count(),
-                    reason = (latest["reasonReference"]?.AsArray() ?? [])
-                        .Select(r => conditionNames.GetValueOrDefault(r?["reference"]?.GetValue<string>() ?? ""))
-                        .FirstOrDefault(r => r is not null)
-                        ?? Text(latest["reasonCode"]?[0]),
-                    dosage = latest["dosageInstruction"]?[0]?["text"]?.GetValue<string>(),
-                };
+                medication = m.Medication,
+                status = m.Status,
+                last_prescribed = m.LastPrescribed,
+                first_prescribed = m.FirstPrescribed,
+                prescriptions = m.Prescriptions,
+                reason = m.Reason,
+                dosage = m.Dosage,
             })
-            .OrderBy(m => m.status == "active" ? 0 : 1)
-            .ThenByDescending(m => m.last_prescribed)
             .ToList();
 
         return new { count = meds.Count, medications = meds };
@@ -214,18 +178,18 @@ public sealed class FhirTools(FhirClient fhir)
 
     async Task<object> GetEncountersAsync(string patientId, CancellationToken ct)
     {
-        var encounters = await fhir.SearchAsync($"Encounter?patient={patientId}&_sort=-date&_count={MaxEncounters}", ct, maxResources: MaxEncounters);
+        var encounters = await records.GetEncountersAsync(patientId, ct);
         return new
         {
             note = $"die {MaxEncounters} neuesten Kontakte",
             encounters = encounters.Select(e => new
             {
-                date = Date(e["period"]?["start"]?.GetValue<string>()),
-                @class = e["class"]?["code"]?.GetValue<string>(),
-                type = Text(e["type"]?[0]),
-                reason = Text(e["reasonCode"]?[0]),
-                facility = e["serviceProvider"]?["display"]?.GetValue<string>(),
-                practitioner = e["participant"]?[0]?["individual"]?["display"]?.GetValue<string>(),
+                date = e.Date,
+                @class = e.Class,
+                type = e.Type,
+                reason = e.Reason,
+                facility = e.Facility,
+                practitioner = e.Practitioner,
             }),
         };
     }
@@ -261,54 +225,8 @@ public sealed class FhirTools(FhirClient fhir)
     }
 
     /// <summary>Akzeptiert "123" und "Patient/123" (Modelle liefern gern beides).</summary>
-    static string PatientId(JsonObject args)
-    {
-        var id = Required(args, "patient_id");
-        id = id.StartsWith("Patient/", StringComparison.OrdinalIgnoreCase) ? id[8..] : id;
-        if (!id.All(c => char.IsLetterOrDigit(c) || c is '-' or '.'))
-            throw new ArgumentException($"Ungültige patient_id '{id}'. Erst search_patient aufrufen.");
-        return id;
-    }
-
-    static string? Str(JsonNode? node, string key) => node?[key]?.GetValue<string>();
-
-    static string? Date(string? fhirDate) => fhirDate is { Length: >= 10 } ? fhirDate[..10] : fhirDate;
-
-    static string? Text(JsonNode? concept) =>
-        concept?["text"]?.GetValue<string>() ?? concept?["coding"]?[0]?["display"]?.GetValue<string>()
-        ?? concept?["coding"]?[0]?["code"]?.GetValue<string>();
-
-    static string? Code(JsonNode? concept) => concept?["coding"]?[0]?["code"]?.GetValue<string>();
-
-    static string PersonName(JsonNode p)
-    {
-        var name = p["name"]?[0];
-        var given = string.Join(" ", (name?["given"]?.AsArray() ?? []).Select(g => g?.GetValue<string>()));
-        return $"{given} {name?["family"]?.GetValue<string>()}".Trim();
-    }
-
-    /// <summary>Wert als kompakter String, inkl. Komponenten (z. B. Blutdruck "128/84 mm[Hg]").</summary>
-    static string? Value(JsonNode o)
-    {
-        if (o["valueQuantity"] is { } q) return Quantity(q);
-        if (o["valueCodeableConcept"] is { } cc) return Text(cc);
-        if (o["valueString"] is { } s) return s.GetValue<string>();
-
-        if (o["component"]?.AsArray() is { Count: > 0 } components)
-        {
-            // Blutdruck kompakt als systolisch/diastolisch
-            var sys = components.FirstOrDefault(c => Code(c?["code"]) == "8480-6")?["valueQuantity"];
-            var dia = components.FirstOrDefault(c => Code(c?["code"]) == "8462-4")?["valueQuantity"];
-            if (sys is not null && dia is not null)
-                return $"{Num(sys)}/{Num(dia)} {sys["unit"]?.GetValue<string>()}";
-
-            return string.Join("; ", components.Select(c => $"{Text(c?["code"])}: {(c?["valueQuantity"] is { } cq ? Quantity(cq) : Text(c?["valueCodeableConcept"]))}"));
-        }
-        return null;
-    }
-
-    static string Quantity(JsonNode q) => $"{Num(q)} {q["unit"]?.GetValue<string>()}".Trim();
-
-    static string Num(JsonNode q) =>
-        Math.Round(q["value"]!.GetValue<double>(), 1).ToString(CultureInfo.InvariantCulture);
+    static string PatientId(JsonObject args) =>
+        FhirRecords.TryPatientId(Required(args, "patient_id"), out var id)
+            ? id
+            : throw new ArgumentException($"Ungültige patient_id '{id}'. Erst search_patient aufrufen.");
 }

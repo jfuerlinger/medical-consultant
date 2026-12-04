@@ -1,11 +1,13 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
 
-namespace FhirAgent;
+namespace FhirData;
 
-/// <summary>Dünner FHIR-R4-REST-Client (nur Suche/Lesen), loggt jede Anfrage.</summary>
-public sealed class FhirClient(HttpClient http)
+/// <summary>Dünner FHIR-R4-REST-Client (nur Suche/Lesen), meldet jede Anfrage an den optionalen Log-Callback.</summary>
+public sealed class FhirClient(HttpClient http, Action<string>? log = null)
 {
+    const int MaxErrorBody = 500;
+
     /// <summary>
     /// Führt eine Suche aus und liefert die Ressourcen aus Bundle.entry[].resource.
     /// Folgt Bundle.link[next] (Paging), bis maxResources erreicht sind.
@@ -40,13 +42,16 @@ public sealed class FhirClient(HttpClient http)
         var shown = url.Contains("_getpages=") ? "  ↳ nächste Seite" : $"GET {url}";
         if (!response.IsSuccessStatusCode)
         {
-            Log.Fhir($"{shown} → {(int)response.StatusCode} ({sw.ElapsedMilliseconds} ms)");
-            throw new InvalidOperationException($"FHIR {(int)response.StatusCode}: {Log.Preview(body, 500)}");
+            log?.Invoke($"{shown} → {(int)response.StatusCode} ({sw.ElapsedMilliseconds} ms)");
+            throw new InvalidOperationException($"FHIR {(int)response.StatusCode}: {Shorten(body)}");
         }
 
         var bundle = JsonNode.Parse(body)!.AsObject();
-        Log.Fhir($"{shown} → {(int)response.StatusCode}, {bundle["entry"]?.AsArray().Count ?? 0} Ressourcen, " +
+        log?.Invoke($"{shown} → {(int)response.StatusCode}, {bundle["entry"]?.AsArray().Count ?? 0} Ressourcen, " +
                  $"{body.Length / 1024} KB ({sw.ElapsedMilliseconds} ms)");
         return bundle;
     }
+
+    static string Shorten(string text) =>
+        text.Length <= MaxErrorBody ? text : text[..MaxErrorBody] + $" … (+{text.Length - MaxErrorBody} Zeichen)";
 }

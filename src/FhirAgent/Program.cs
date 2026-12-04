@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using FhirAgent;
+using FhirData;
 
 // ─── Kommandozeile ───────────────────────────────────────────────────────────
 // dotnet run -- --question "Welche Diagnosen hat Maria Huber?"
@@ -20,7 +21,7 @@ using var fhirHttp = new HttpClient { BaseAddress = new Uri(Url("fhir", "FHIR_UR
 fhirHttp.DefaultRequestHeaders.Accept.ParseAdd("application/fhir+json");
 using var ollamaHttp = new HttpClient { BaseAddress = new Uri(Url("ollama", "OLLAMA_URL", "http://localhost:11434")), Timeout = TimeSpan.FromMinutes(10) };
 
-var agent = new AgentLoop(new OllamaClient(ollamaHttp), new FhirTools(new FhirClient(fhirHttp)), agentOptions);
+var agent = new AgentLoop(new OllamaClient(ollamaHttp), new FhirTools(new FhirClient(fhirHttp, Log.Fhir)), agentOptions);
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
