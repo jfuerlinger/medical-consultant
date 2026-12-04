@@ -1,0 +1,6 @@
+synthea/synthea-with-dependencies.jar
+synthea/output/
+synthea/overlay/
+bin/
+obj/
+.DS_Store
