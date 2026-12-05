@@ -43,6 +43,10 @@
     {
         <p class="state error" role="alert">@error</p>
     }
+    @if (modelError is not null)
+    {
+        <p class="state error" role="alert">@modelError</p>
+    }
 
     <div class="chat-input">
         <label for="chat-question">Frage zur Akte</label>
@@ -71,7 +75,8 @@
     string input = "";
     // Aktuelles Modell laut Einstellung; beim Laden und zu Beginn jeder Frage neu gelesen
     string model = "";
-    string? pending, error, loadedFor, announcement;
+    // Meldung zur Modellwahl getrennt von error, damit Ollama- und Verlauf-Meldung daneben sichtbar bleiben
+    string? pending, error, modelError, loadedFor, announcement;
     bool busy, ready, focusInput;
     ElementReference textarea;
     CancellationTokenSource cts = new();
@@ -219,11 +224,11 @@
         }
     }
 
-    // Aktuelles Modell; ist die Einstellung nicht lesbar, der Standard mit Meldung (eine schon gesetzte bleibt stehen)
+    // Aktuelles Modell; ist die Einstellung nicht lesbar, der Standard mit eigener Meldung
     string ReadModel()
     {
         var current = ModelSettings.GetCurrent();
-        if (current.Failed) error ??= ModelError;
+        modelError = current.Failed ? ModelError : null;
         return current.Model;
     }
 

@@ -253,7 +253,8 @@ Die Seite Einstellungen meldet zusätzlich (Details nur im Server-Log):
 Ist die Datenbank weg, zeigt das Panel einen leeren Verlauf, Fragen bleiben möglich (ohne Rückbezug auf den
 gespeicherten Verlauf). Antworten, die nicht gespeichert werden konnten, bleiben bis zum Neuladen der Seite hinter dem
 gespeicherten Verlauf sichtbar, auch wenn die Datenbank zwischendurch wieder erreichbar ist. Scheitert zugleich die
-Frage selbst (z. B. Ollama nicht erreichbar), zeigt das Panel deren Meldung statt der Datenbank-Meldung.
+Frage selbst (z. B. Ollama nicht erreichbar), zeigt das Panel deren Meldung statt der Datenbank-Meldung. Die Meldung
+zur Einstellung steht immer zusätzlich darunter.
 
 Die UI lauscht nur auf localhost, hat kein Login und schreibt nichts nach FHIR. Jede Seite trägt den Hinweis
 „Synthetische Daten – kein Medizinprodukt, keine klinischen Entscheidungen“: Sie ist ausschließlich für die
