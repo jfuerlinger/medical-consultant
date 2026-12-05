@@ -1,5 +1,6 @@
-@* Schmale linke Navigation. Mit RecordHref (in der Akte) ist "Patientenakte" aktiv, mit Settings "Einstellungen",
-   sonst "Patientenliste"; ohne geöffnete Akte gibt es keinen Eintrag "Patientenakte", der ins Leere führen würde. *@
+@* Schmale linke Navigation. Mit RecordHref (in der Akte) ist "Patientenakte" aktiv, sonst "Patientenliste" (außer
+   auf der Einstellungsseite, die nur in der Kopfleiste verlinkt ist); ohne geöffnete Akte gibt es keinen Eintrag
+   "Patientenakte", der ins Leere führen würde. *@
 
 <nav class="side-nav" aria-label="Navigation">
     @if (RecordHref is not null)
@@ -7,13 +8,12 @@
         @Entry("Patientenakte", RecordHref, true)
     }
     @Entry("Patientenliste", "", RecordHref is null && !Settings)
-    @Entry("Einstellungen", "settings", Settings)
 </nav>
 
 @code {
     /// <summary>Link zur geöffneten Akte; null außerhalb der Akte.</summary>
     [Parameter] public string? RecordHref { get; set; }
-    /// <summary>Auf der Einstellungsseite.</summary>
+    /// <summary>Auf der Einstellungsseite: kein Eintrag aktiv.</summary>
     [Parameter] public bool Settings { get; set; }
 
     static RenderFragment Entry(string text, string href, bool active) =>

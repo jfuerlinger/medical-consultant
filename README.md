@@ -217,7 +217,7 @@ Aussehen und Anordnung ist der freigegebene Entwurf in `docs/design/` (Mockups `
   App Host; nur erfolgreiche Antworten kommen hinein, „Verlauf löschen“ löscht ihn dauerhaft für den Patienten. Ohne
   `ConnectionStrings:chatdb` (z. B. `dotnet run --project src/FhirWeb`) liegt er im Arbeitsspeicher und ist nach
   einem Neustart leer.
-- **Einstellungen** (`/settings`, Link „Einstellungen“ in der Kopfzeile und der linken Navigation): Modell für das Chat-Panel per Dropdown aus
+- **Einstellungen** (`/settings`, Link „Einstellungen“ in der Kopfzeile): Modell für das Chat-Panel per Dropdown aus
   den in Ollama installierten Modellen (`GET /api/tags`, höchstens 10 s), vorausgewählt ist das aktuelle Modell.
   Gespeichert wird nur ein Name, der exakt in der beim Speichern frisch geholten Liste steht; alles andere wird
   abgelehnt. Formular-POST mit Antiforgery-Token, keine interaktive Komponente. Die Wahl liegt in der Tabelle
