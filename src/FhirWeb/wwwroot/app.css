@@ -120,6 +120,12 @@ h2 {
     text-decoration: none;
 }
 
+.site-header nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+}
+
 .site-header nav a {
     font-weight: 600;
     text-decoration: none;
@@ -245,6 +251,50 @@ main {
 
 .state {
     color: var(--muted);
+}
+
+/* Einstellungsseite: Modellwahl, auf schmalen Bildschirmen umbrechend */
+.settings-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.settings-form label {
+    font-weight: 600;
+}
+
+.settings-form select {
+    flex: 1 1 12rem;
+    max-width: 24rem;
+    min-width: 0;
+    padding: 0.35rem 0.5rem;
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--muted);
+    border-radius: 6px;
+}
+
+.settings-form button {
+    padding: 0.35rem 0.9rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--button-text);
+    background: var(--button-bg);
+    border: 1px solid var(--button-bg);
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.settings-form button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.settings-saved {
+    font-weight: 600;
 }
 
 .state.error {

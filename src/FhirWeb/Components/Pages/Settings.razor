@@ -1,0 +1,126 @@
+@* Modellwahl für das Chat-Panel: statisches SSR mit Formular-POST (Antiforgery), gespeichert über ModelSettings.
+   Alle Texte nur über Razor-Ausdrücke, also HTML-kodiert. *@
+@page "/settings"
+@attribute [StreamRendering]
+@using System.Text.Json
+@inject ModelSettings ModelSettings
+@inject ChatSettings Chat
+@inject OllamaClient Ollama
+@inject ILogger<Settings> Logger
+
+<PageTitle>Einstellungen</PageTitle>
+
+<div class="card">
+    <h1>Einstellungen</h1>
+
+    <p>Eingestelltes Modell: <strong>@current</strong></p>
+    @if (readFailed)
+    {
+        <p class="state error">Die Einstellungen sind nicht erreichbar (Datenbank). Es gilt das Standardmodell „@ModelSettings.DefaultModel“.</p>
+    }
+    @if (saved is not null)
+    {
+        <p class="settings-saved" role="status">Gespeichert. Ab der nächsten Frage wird „@saved“ verwendet.</p>
+    }
+    @if (saveError is not null)
+    {
+        <p class="state error" role="alert">@saveError</p>
+    }
+
+    @if (!loaded)
+    {
+        <p class="state">Modellliste wird geladen …</p>
+    }
+    else
+    {
+        @if (ollamaError is not null)
+        {
+            <p class="state error">@ollamaError</p>
+        }
+        else if (models.Count == 0)
+        {
+            <p class="state error">In Ollama ist kein Modell installiert.</p>
+        }
+        else if (!models.Contains(current, StringComparer.Ordinal))
+        {
+            <p class="state error">Das eingestellte Modell „@current“ ist in Ollama nicht installiert.</p>
+        }
+
+        @* Das Formular steht immer da, damit ein POST auch ohne Modellliste hier ankommt (und nichts speichert) *@
+        <form method="post" class="settings-form" @onsubmit="Save" @formname="settings">
+            <AntiforgeryToken />
+            @if (models.Count > 0)
+            {
+                <label for="model">Modell</label>
+                <select id="model" name="Model">
+                    @foreach (var name in models)
+                    {
+                        <option value="@name" selected="@(name == current)">@name</option>
+                    }
+                </select>
+            }
+            <button type="submit" disabled="@(models.Count == 0)">Speichern</button>
+        </form>
+    }
+</div>
+
+@code {
+    // Bei hängendem Ollama nicht so lange warten wie der HttpClient (10 min für Antworten)
+    static readonly TimeSpan ListTimeout = TimeSpan.FromSeconds(10);
+
+    [SupplyParameterFromForm]
+    public string? Model { get; set; }
+
+    string current = "";
+    // Liste von Ollama aus dieser Anfrage; leer, solange sie fehlt
+    IReadOnlyList<string> models = [];
+    bool loaded, readFailed;
+    string? ollamaError, saved, saveError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        (current, readFailed) = ModelSettings.GetCurrent();
+        try
+        {
+            using var timeout = new CancellationTokenSource(ListTimeout);
+            models = await Ollama.ListModelsAsync(timeout.Token);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        {
+            Logger.LogError(ex, "Modellliste von Ollama ({OllamaUrl}) nicht geladen", Chat.OllamaUrl);
+            ollamaError = $"Ollama ist nicht erreichbar ({Chat.OllamaUrl}). Die Modellliste kann nicht geladen werden.";
+        }
+        catch (Exception ex) when (ex is OllamaException or JsonException or InvalidOperationException)
+        {
+            Logger.LogError(ex, "Modellliste von Ollama ({OllamaUrl}) nicht geladen", Chat.OllamaUrl);
+            ollamaError = $"Ollama antwortet mit einem Fehler ({Chat.OllamaUrl}). Die Modellliste kann nicht geladen werden.";
+        }
+        loaded = true;
+    }
+
+    // Läuft beim POST nach OnInitializedAsync, die Liste ist also frisch aus dieser Anfrage
+    void Save()
+    {
+        if (ollamaError is not null)
+        {
+            saveError = "Nichts gespeichert: Die Modellliste von Ollama ist nicht verfügbar.";
+            return;
+        }
+        switch (ModelSettings.Save(Model, models))
+        {
+            case SaveModelResult.Saved:
+                current = saved = Model!;
+                readFailed = false;
+                break;
+            case SaveModelResult.Rejected:
+                Logger.LogWarning("Modellwahl abgelehnt, nicht in der Liste von Ollama: {Model}", Model);
+                saveError = string.IsNullOrEmpty(Model)
+                    ? "Kein Modell ausgewählt. Nichts gespeichert."
+                    : $"Das Modell „{Model}“ ist in Ollama nicht installiert. Nichts gespeichert.";
+                break;
+            case SaveModelResult.Failed:
+                saveError = "Die Einstellung konnte nicht gespeichert werden (Datenbank).";
+                break;
+        }
+    }
+}
