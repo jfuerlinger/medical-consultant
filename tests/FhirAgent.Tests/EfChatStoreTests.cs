@@ -98,6 +98,9 @@ public sealed class EfChatStoreTests : IDisposable
         Assert.Empty(store.GetRounds("123"));
         Assert.Equal("Frage B", Assert.Single(store.GetRounds("456")).Question);
         Assert.Single(Assert.Single(store.GetRounds("456")).ToolCalls);
+        // Tool-Aufrufe des gelöschten Patienten sind mit weg, nur der von 456 bleibt
+        using var db = new SqliteFactory(connection).CreateDbContext();
+        Assert.Equal(1, db.ToolCalls.Count());
     }
 
     [Fact]
