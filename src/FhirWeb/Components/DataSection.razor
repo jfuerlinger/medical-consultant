@@ -1,9 +1,10 @@
-@* Ein Bereich der Akte: lädt seine Daten selbst (Stream-Rendering) und zeigt Lade-, Leer- oder Fehlerzustand. *@
+@* Ein Bereich der Akte als Karte: lädt seine Daten selbst (Stream-Rendering) und zeigt Lade-, Leer- oder Fehlerzustand.
+   Statt der Tabelle (Columns/Row) kann Content eigenen Inhalt rendern, z. B. ein Diagramm. *@
 @typeparam TItem
 @attribute [StreamRendering]
 @inject ILogger<DataSection<TItem>> Logger
 
-<section class="data-section">
+<section class="card data-section @Class">
     <h2>@Title</h2>
     @if (failed)
     {
@@ -17,6 +18,10 @@
     {
         <p class="state">@EmptyText</p>
     }
+    else if (Content is not null)
+    {
+        @Content(items)
+    }
     else
     {
         <div class="table-scroll" tabindex="0" role="region" aria-label="@Title">
@@ -25,7 +30,7 @@
                 <tbody>
                     @foreach (var item in items)
                     {
-                        <tr>@Row(item)</tr>
+                        <tr>@Row!(item)</tr>
                     }
                 </tbody>
             </table>
@@ -37,8 +42,10 @@
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public string EmptyText { get; set; } = "";
     [Parameter, EditorRequired] public Func<Task<List<TItem>>> Load { get; set; } = default!;
-    [Parameter, EditorRequired] public RenderFragment Columns { get; set; } = default!;
-    [Parameter, EditorRequired] public RenderFragment<TItem> Row { get; set; } = default!;
+    [Parameter] public RenderFragment? Columns { get; set; }
+    [Parameter] public RenderFragment<TItem>? Row { get; set; }
+    [Parameter] public RenderFragment<List<TItem>>? Content { get; set; }
+    [Parameter] public string? Class { get; set; }
 
     List<TItem>? items;
     bool failed;
