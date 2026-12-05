@@ -8,18 +8,18 @@
         @foreach (var tick in yTicks)
         {
             <line class="chart-grid" x1="@N(Left)" y1="@N(Y(tick))" x2="@N(Width - Right)" y2="@N(Y(tick))" />
-            <!text class="chart-label" x="@N(Left - 6)" y="@N(Y(tick) + 4)" text-anchor="end">@N(tick)</!text>
+            <!text class="chart-label" x="@N(Left - 8)" y="@N(Y(tick))" text-anchor="end" dominant-baseline="middle">@N(tick)</!text>
         }
         <line class="chart-axis" x1="@N(Left)" y1="@N(Top)" x2="@N(Left)" y2="@N(Height - Bottom)" />
         <line class="chart-axis" x1="@N(Left)" y1="@N(Height - Bottom)" x2="@N(Width - Right)" y2="@N(Height - Bottom)" />
         @foreach (var (x, label, anchor) in xTicks)
         {
             <line class="chart-axis" x1="@N(x)" y1="@N(Height - Bottom)" x2="@N(x)" y2="@N(Height - Bottom + 4)" />
-            <!text class="chart-label" x="@N(x)" y="@N(Height - Bottom + 18)" text-anchor="@anchor">@label</!text>
+            <!text class="chart-label" x="@N(x)" y="@N(Height - Bottom + 8)" text-anchor="@anchor" dominant-baseline="hanging">@label</!text>
         }
         @if (Unit is not null)
         {
-            <!text class="chart-label chart-unit" x="0" y="@N(Top - 14)">@Unit</!text>
+            <!text class="chart-label" x="0" y="@N(Top - 22)">@Unit</!text>
         }
         @for (var s = 0; s < Lines.Count; s++)
         {
@@ -111,7 +111,8 @@
     [Parameter, EditorRequired] public IReadOnlyList<string?> Units { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<Line> Lines { get; set; } = [];
 
-    const double Width = 800, Height = 250, Left = 48, Right = 16, Top = 44, Bottom = 30;
+    // Ränder mit Platz für die Beschriftung, die auf schmalen Karten größer wird (app.css, Container-Abfragen)
+    const double Width = 800, Height = 250, Left = 64, Right = 40, Top = 52, Bottom = 44;
 
     int[] days = [];
     double minDay, maxDay, minY, maxY;

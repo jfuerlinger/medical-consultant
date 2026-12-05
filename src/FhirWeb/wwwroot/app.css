@@ -176,11 +176,6 @@ main {
     flex-direction: column;
     gap: 20px;
     min-width: 0;
-    max-width: 1000px;
-}
-
-.page.record .content {
-    max-width: none;
 }
 
 .side-nav {
@@ -275,8 +270,13 @@ main {
     color: var(--muted);
 }
 
-.record-person strong {
+/* Name als Seitenüberschrift (Fokusziel beim Navigieren), optisch wie fetter Fließtext */
+.record-person h1 {
+    display: inline;
+    margin: 0;
     color: var(--text);
+    font-size: inherit;
+    font-weight: 700;
 }
 
 /* Unter der Hauptkarte zwei Spalten, wenn Platz ist */
@@ -617,8 +617,11 @@ td.date {
 }
 
 /* Verlaufsdiagramme: SVG skaliert mit der Karte */
+/* Das SVG schrumpft mit der Karte (viewBox 800 breit); die Beschriftung in SVG-Einheiten wächst daher stufenweise mit
+   schmalerem Diagramm, damit sie bei jeder Breite mindestens etwa 11px groß bleibt */
 .chart {
     margin: 0;
+    container-type: inline-size;
 }
 
 .chart > svg {
@@ -639,7 +642,19 @@ td.date {
 
 .chart-label {
     fill: var(--muted);
-    font-size: 14px;
+    font-size: 15px;
+}
+
+@container (max-width: 599px) {
+    .chart-label {
+        font-size: 22px;
+    }
+}
+
+@container (max-width: 399px) {
+    .chart-label {
+        font-size: 30px;
+    }
 }
 
 .chart .series {
@@ -891,16 +906,6 @@ td.date {
 
     h1 {
         font-size: 26px;
-    }
-
-    /* SVG schrumpft mit, Beschriftung in SVG-Einheiten daher größer */
-    .chart .chart-label {
-        font-size: 24px;
-    }
-
-    /* Einheit über der y-Achse kleiner, damit sie die oberste Marke nicht überdeckt */
-    .chart .chart-unit {
-        font-size: 14px;
     }
 }
 
