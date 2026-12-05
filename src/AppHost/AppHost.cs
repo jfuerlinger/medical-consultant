@@ -9,6 +9,8 @@ var dbPassword = builder.AddParameter("postgres-password", secret: true);
 var postgres = builder.AddPostgres("postgres", dbUser, dbPassword)
     .WithDataVolume("medical-consultant-pgdata");
 var hapiDb = postgres.AddDatabase("hapidb", databaseName: "hapi");
+// Chat-Verlauf der Web-UI, eigene Datenbank neben hapi
+var chatDb = postgres.AddDatabase("chatdb", databaseName: "chat");
 
 var hapi = builder.AddContainer("hapi", "hapiproject/hapi", "latest")
     .WithHttpEndpoint(port: 8080, targetPort: 8080, name: "http")
@@ -37,10 +39,12 @@ builder.AddDotnetProject("fhir-agent", "../FhirAgent/FhirAgent.csproj")
     .WithArgs("--question", agentQuestion);
 
 // Nur lesende Web-UI (http://localhost:5280 laut launchSettings), startet, sobald HAPI healthy ist.
-// Kein WaitFor(ollama): fehlt Ollama, meldet das Chat-Panel den Fehler
+// Kein WaitFor(ollama): fehlt Ollama, meldet das Chat-Panel den Fehler. Der Verlauf liegt in chatdb (ConnectionStrings__chatdb)
 builder.AddDotnetProject("fhir-web", "../FhirWeb/FhirWeb.csproj")
     .WithReference(ollama)
+    .WithReference(chatDb)
     .WaitFor(hapi)
+    .WaitFor(chatDb)
     .WithEnvironment("FHIR_URL", ReferenceExpression.Create($"{hapi.GetEndpoint("http")}/fhir/"))
     .WithEnvironment("OLLAMA_URL", ollama);
 
