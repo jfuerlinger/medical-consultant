@@ -15,6 +15,10 @@ public sealed record MedicationSummary(
 
 public sealed record EncounterSummary(string? Date, string? Class, string? Type, string? Reason, string? Facility, string? Practitioner);
 
+public sealed record TrendPoint(string Date, double Value, string? Unit);
+
+public sealed record BloodPressurePoint(string Date, double Systolic, double Diastolic, string? Unit);
+
 /// <summary>
 /// Liest Patientendaten über den FhirClient und bereitet sie als Anzeigemodelle auf
 /// (Duplikate zusammengefasst, aktive Einträge zuerst). Gemeinsame Grundlage für FhirTools und die Web-UI.
@@ -22,6 +26,7 @@ public sealed record EncounterSummary(string? Date, string? Class, string? Type,
 public sealed class FhirRecords(FhirClient fhir)
 {
     public const int MaxEncounters = 20;
+    public const int MaxTrendPoints = 200;
 
     /// <summary>
     /// Akzeptiert "123" und "Patient/123". <paramref name="id"/> ist die ID ohne Präfix;
@@ -99,6 +104,40 @@ public sealed class FhirRecords(FhirClient fhir)
             .ToList();
     }
 
+    /// <summary>Verlauf HbA1c (LOINC 4548-4): die <see cref="MaxTrendPoints"/> neuesten Werte, ältester zuerst.</summary>
+    public async Task<List<TrendPoint>> GetHbA1cTrendAsync(string patientId, CancellationToken ct)
+    {
+        var observations = await GetTrendObservationsAsync(patientId, "4548-4", ct);
+        return observations
+            .Select(o => (Date: Date(Str(o, "effectiveDateTime")), Quantity: o["valueQuantity"]))
+            .Where(o => o.Date is not null && Number(o.Quantity) is not null)
+            .Select(o => new TrendPoint(o.Date!, Number(o.Quantity)!.Value, Str(o.Quantity, "unit")))
+            .OrderBy(p => p.Date, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    /// <summary>
+    /// Verlauf Blutdruck (Panel LOINC 85354-9, Komponenten 8480-6 systolisch / 8462-4 diastolisch):
+    /// die <see cref="MaxTrendPoints"/> neuesten Werte, ältester zuerst.
+    /// </summary>
+    public async Task<List<BloodPressurePoint>> GetBloodPressureTrendAsync(string patientId, CancellationToken ct)
+    {
+        var observations = await GetTrendObservationsAsync(patientId, "85354-9", ct);
+        return observations
+            .Select(o =>
+            {
+                var components = o["component"]?.AsArray() ?? [];
+                return (
+                    Date: Date(Str(o, "effectiveDateTime")),
+                    Sys: components.FirstOrDefault(c => Code(c?["code"]) == "8480-6")?["valueQuantity"],
+                    Dia: components.FirstOrDefault(c => Code(c?["code"]) == "8462-4")?["valueQuantity"]);
+            })
+            .Where(o => o.Date is not null && Number(o.Sys) is not null && Number(o.Dia) is not null)
+            .Select(o => new BloodPressurePoint(o.Date!, Number(o.Sys)!.Value, Number(o.Dia)!.Value, Str(o.Sys, "unit")))
+            .OrderBy(p => p.Date, StringComparer.Ordinal)
+            .ToList();
+    }
+
     public async Task<List<MedicationSummary>> GetMedicationsAsync(string patientId, CancellationToken ct)
     {
         patientId = Checked(patientId);
@@ -147,6 +186,16 @@ public sealed class FhirRecords(FhirClient fhir)
                 Practitioner: e["participant"]?[0]?["individual"]?["display"]?.GetValue<string>()))
             .ToList();
     }
+
+    /// <summary>Die neuesten Observations eines LOINC-Codes (absteigend nach Datum, höchstens <see cref="MaxTrendPoints"/>).</summary>
+    Task<List<JsonObject>> GetTrendObservationsAsync(string patientId, string loinc, CancellationToken ct) =>
+        fhir.SearchAsync(
+            $"Observation?patient={Checked(patientId)}&code=http://loinc.org|{loinc}&_sort=-date&_count={MaxTrendPoints}",
+            ct, maxResources: MaxTrendPoints);
+
+    /// <summary>valueQuantity.value als Zahl, sonst null.</summary>
+    static double? Number(JsonNode? quantity) =>
+        quantity?["value"] is JsonValue v && v.TryGetValue<double>(out var number) ? number : null;
 
     static PatientSummary ToPatient(JsonObject p) => new(
         Id: Str(p, "id"),
