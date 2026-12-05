@@ -27,68 +27,72 @@ else if (patient is null)
 }
 else
 {
-    <div class="dashboard">
-        <section class="card patient-card">
-            <h1>@patient.Name</h1>
-            <dl class="patient-head">
-                <div><dt>Geschlecht</dt><dd>@patient.Gender</dd></div>
-                <div><dt>Geburtsdatum</dt><dd>@patient.BirthDate</dd></div>
-                @if (patient.Deceased is not null)
-                {
-                    <div><dt>Sterbedatum</dt><dd>@patient.Deceased</dd></div>
-                }
-                <div><dt>Ort</dt><dd>@patient.City</dd></div>
-            </dl>
-        </section>
+    <div class="patient-layout">
+        <div class="dashboard">
+            <section class="card patient-card">
+                <h1>@patient.Name</h1>
+                <dl class="patient-head">
+                    <div><dt>Geschlecht</dt><dd>@patient.Gender</dd></div>
+                    <div><dt>Geburtsdatum</dt><dd>@patient.BirthDate</dd></div>
+                    @if (patient.Deceased is not null)
+                    {
+                        <div><dt>Sterbedatum</dt><dd>@patient.Deceased</dd></div>
+                    }
+                    <div><dt>Ort</dt><dd>@patient.City</dd></div>
+                </dl>
+            </section>
 
-        <DataSection TItem="TrendPoint" Title="HbA1c" EmptyText="Keine HbA1c-Werte vorhanden."
-                     Load="() => Records.GetHbA1cTrendAsync(id, default)">
-            <Content Context="points">
-                <TrendChart Label="HbA1c" Dates="points.Select(p => p.Date).ToList()" Units="points.Select(p => p.Unit).ToList()"
-                            Lines='[new TrendChart.Line("HbA1c", points.Select(p => p.Value).ToList())]' />
-            </Content>
-        </DataSection>
+            <DataSection TItem="TrendPoint" Title="HbA1c" EmptyText="Keine HbA1c-Werte vorhanden."
+                         Load="() => Records.GetHbA1cTrendAsync(id, default)">
+                <Content Context="points">
+                    <TrendChart Label="HbA1c" Dates="points.Select(p => p.Date).ToList()" Units="points.Select(p => p.Unit).ToList()"
+                                Lines='[new TrendChart.Line("HbA1c", points.Select(p => p.Value).ToList())]' />
+                </Content>
+            </DataSection>
 
-        <DataSection TItem="BloodPressurePoint" Title="Blutdruck" EmptyText="Keine Blutdruckwerte vorhanden."
-                     Load="() => Records.GetBloodPressureTrendAsync(id, default)">
-            <Content Context="points">
-                <TrendChart Label="Blutdruck" Dates="points.Select(p => p.Date).ToList()" Units="points.Select(p => p.Unit).ToList()"
-                            Lines='[new TrendChart.Line("Systolisch", points.Select(p => p.Systolic).ToList()),
-                                    new TrendChart.Line("Diastolisch", points.Select(p => p.Diastolic).ToList(), Dashed: true)]' />
-            </Content>
-        </DataSection>
+            <DataSection TItem="BloodPressurePoint" Title="Blutdruck" EmptyText="Keine Blutdruckwerte vorhanden."
+                         Load="() => Records.GetBloodPressureTrendAsync(id, default)">
+                <Content Context="points">
+                    <TrendChart Label="Blutdruck" Dates="points.Select(p => p.Date).ToList()" Units="points.Select(p => p.Unit).ToList()"
+                                Lines='[new TrendChart.Line("Systolisch", points.Select(p => p.Systolic).ToList()),
+                                        new TrendChart.Line("Diastolisch", points.Select(p => p.Diastolic).ToList(), Dashed: true)]' />
+                </Content>
+            </DataSection>
 
-        <DataSection TItem="ConditionSummary" Title="Diagnosen" EmptyText="Keine Diagnosen vorhanden."
-                     Load="() => Records.GetConditionsAsync(id, default)">
-            <Columns><th>Diagnose</th><th>Status</th><th>Beginn</th><th>Ende</th><th>Anzahl</th></Columns>
-            <Row Context="c"><td>@c.Diagnosis</td><td>@c.Status</td><td class="date">@c.Onset</td><td class="date">@c.Resolved</td><td>@c.Occurrences</td></Row>
-        </DataSection>
+            <DataSection TItem="ConditionSummary" Title="Diagnosen" EmptyText="Keine Diagnosen vorhanden."
+                         Load="() => Records.GetConditionsAsync(id, default)">
+                <Columns><th>Diagnose</th><th>Status</th><th>Beginn</th><th>Ende</th><th>Anzahl</th></Columns>
+                <Row Context="c"><td>@c.Diagnosis</td><td>@c.Status</td><td class="date">@c.Onset</td><td class="date">@c.Resolved</td><td>@c.Occurrences</td></Row>
+            </DataSection>
 
-        <DataSection TItem="ObservationSummary" Title="Beobachtungen" EmptyText="Keine Beobachtungen vorhanden."
-                     Load="() => Records.GetLatestObservationsAsync(id, default)">
-            <Columns><th>Messgröße</th><th>Wert</th><th>Datum</th></Columns>
-            <Row Context="o"><td>@o.Name</td><td>@o.Value</td><td class="date">@o.Date</td></Row>
-        </DataSection>
+            <DataSection TItem="ObservationSummary" Title="Beobachtungen" EmptyText="Keine Beobachtungen vorhanden."
+                         Load="() => Records.GetLatestObservationsAsync(id, default)">
+                <Columns><th>Messgröße</th><th>Wert</th><th>Datum</th></Columns>
+                <Row Context="o"><td>@o.Name</td><td>@o.Value</td><td class="date">@o.Date</td></Row>
+            </DataSection>
 
-        <DataSection TItem="MedicationSummary" Title="Medikation" EmptyText="Keine Medikation vorhanden." Class="wide"
-                     Load="() => Records.GetMedicationsAsync(id, default)">
-            <Columns>
-                <th>Medikament</th><th>Status</th><th>zuletzt verordnet</th><th>erstmals verordnet</th>
-                <th>Verordnungen</th><th>Grund</th><th>Dosierung</th>
-            </Columns>
-            <Row Context="m">
-                <td>@m.Medication</td><td>@m.Status</td><td class="date">@m.LastPrescribed</td><td class="date">@m.FirstPrescribed</td>
-                <td>@m.Prescriptions</td><td>@m.Reason</td><td>@m.Dosage</td>
-            </Row>
-        </DataSection>
+            <DataSection TItem="MedicationSummary" Title="Medikation" EmptyText="Keine Medikation vorhanden." Class="wide"
+                         Load="() => Records.GetMedicationsAsync(id, default)">
+                <Columns>
+                    <th>Medikament</th><th>Status</th><th>zuletzt verordnet</th><th>erstmals verordnet</th>
+                    <th>Verordnungen</th><th>Grund</th><th>Dosierung</th>
+                </Columns>
+                <Row Context="m">
+                    <td>@m.Medication</td><td>@m.Status</td><td class="date">@m.LastPrescribed</td><td class="date">@m.FirstPrescribed</td>
+                    <td>@m.Prescriptions</td><td>@m.Reason</td><td>@m.Dosage</td>
+                </Row>
+            </DataSection>
 
-        <DataSection TItem="EncounterSummary" Title="Kontakte" EmptyText="Keine Kontakte vorhanden." Class="wide"
-                     Load="() => Records.GetEncountersAsync(id, default)">
-            <Columns><th>Datum</th><th>Art</th><th>Typ</th><th>Grund</th><th>Einrichtung</th><th>Behandler</th></Columns>
-            <Row Context="e">
-                <td class="date">@e.Date</td><td>@e.Class</td><td>@e.Type</td><td>@e.Reason</td><td>@e.Facility</td><td>@e.Practitioner</td>
-            </Row>
-        </DataSection>
+            <DataSection TItem="EncounterSummary" Title="Kontakte" EmptyText="Keine Kontakte vorhanden." Class="wide"
+                         Load="() => Records.GetEncountersAsync(id, default)">
+                <Columns><th>Datum</th><th>Art</th><th>Typ</th><th>Grund</th><th>Einrichtung</th><th>Behandler</th></Columns>
+                <Row Context="e">
+                    <td class="date">@e.Date</td><td>@e.Class</td><td>@e.Type</td><td>@e.Reason</td><td>@e.Facility</td><td>@e.Practitioner</td>
+                </Row>
+            </DataSection>
+        </div>
+
+        <AgentChat PatientId="@id" PatientName="@patient.Name" />
     </div>
 }
 
