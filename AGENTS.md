@@ -13,7 +13,9 @@ LLM tool-calling against a HAPI FHIR R4 server, synthetic Synthea data only
 - `src/FhirAgent/` – .NET 11 console app only: CLI, console logging (`Log`,
   `ConsoleAgentLog`) and `ServiceUrls`
 - `src/FhirWeb/` – read-only Blazor web UI (static SSR + stream rendering),
-  resource `fhir-web`, http://localhost:5280 only; the agent chat panel
+  resource `fhir-web`, http://localhost:5280 only; the binding UI design is
+  the approved mockups in `docs/design/` (Outfit self-hosted under
+  `wwwroot/fonts/`, no external resources); the agent chat panel
   (`AgentChat`, Interactive Server, history per patient via `IChatStore`:
   `EfChatStore` in PostgreSQL database `chat`, resource `chatdb`, EF Core
   migrations in `src/FhirWeb/Migrations/` applied on first access;
@@ -26,8 +28,9 @@ LLM tool-calling against a HAPI FHIR R4 server, synthetic Synthea data only
   FHIR handler), `AgentLoop` (fake Ollama handler), the chat stores
   (`InMemoryChatStore`, `EfChatStore` against in-memory SQLite), the settings
   stores (`InMemorySettingsStore`, `EfSettingsStore`), `ModelSettings` (default,
-  validation on save), the Ollama model list (`OllamaModelListTests`) and
-  `ServiceUrls`
+  validation on save), the Ollama model list (`OllamaModelListTests`), the
+  record's main card and donut logic (`TrendViewTests`, `EncounterStatsTests`)
+  and `ServiceUrls`
 - `scripts/` – PowerShell 7: generate and load test patients
 - `results/` – model comparison reports
 
