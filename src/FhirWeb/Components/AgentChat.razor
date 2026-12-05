@@ -60,6 +60,7 @@
 
     static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
     static readonly AgentOptions Options = new();
+    const string StoreError = "Der Chat-Verlauf ist nicht erreichbar (Datenbank). Fragen und Antworten werden gerade nicht gespeichert.";
 
     IReadOnlyList<ChatRound> rounds = [];
     List<ToolCallRecord> live = [];
@@ -78,7 +79,7 @@
         pending = error = announcement = null;
         input = "";
         live = [];
-        rounds = Store.GetRounds(PatientId);
+        rounds = LoadRounds(PatientId) ?? [];
         loadedFor = PatientId;
     }
 
@@ -109,8 +110,8 @@
         error = announcement = null;
         pending = question;
         live = [];
-        // Verlauf aus dem Store (geteilt zwischen Tabs), nicht der Stand beim letzten Rendern
-        rounds = Store.GetRounds(patientId);
+        // Verlauf aus dem Store (geteilt zwischen Tabs), nicht der Stand beim letzten Rendern; ohne Store der lokale Stand
+        rounds = LoadRounds(patientId) ?? rounds;
 
         try
         {
@@ -133,7 +134,18 @@
 
             if (result.ErrorKind == AgentErrorKind.None && !string.IsNullOrEmpty(result.Answer))
             {
-                Store.Append(patientId, new ChatRound(question, result.Answer, Settings.Model, DateTimeOffset.Now, result.ToolCallRecords));
+                var round = new ChatRound(question, result.Answer, Settings.Model, DateTimeOffset.Now, result.ToolCallRecords);
+                try
+                {
+                    Store.Append(patientId, round);
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "Chat-Verlauf für Patient {PatientId} nicht gespeichert", patientId);
+                    error = StoreError;
+                }
+                // Antwort nicht verlieren: bleibt lokal sichtbar, auch wenn der Store nicht erreichbar ist
+                rounds = [.. rounds, round];
                 input = "";
                 announcement = "Antwort erhalten.";
             }
@@ -157,7 +169,7 @@
                 busy = false;
                 pending = null;
                 live = [];
-                rounds = Store.GetRounds(patientId);
+                rounds = LoadRounds(patientId) ?? rounds;
                 focusInput = true;
             }
         }
@@ -166,9 +178,32 @@
     void ClearHistory()
     {
         if (busy) return;
-        Store.Clear(PatientId);
-        rounds = [];
-        error = null;
+        try
+        {
+            Store.Clear(PatientId);
+            rounds = [];
+            error = null;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Chat-Verlauf für Patient {PatientId} nicht gelöscht", PatientId);
+            error = StoreError;
+        }
+    }
+
+    // Verlauf aus dem Store; null, wenn er nicht erreichbar ist (Details nur im Log)
+    IReadOnlyList<ChatRound>? LoadRounds(string patientId)
+    {
+        try
+        {
+            return Store.GetRounds(patientId);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Chat-Verlauf für Patient {PatientId} nicht geladen", patientId);
+            error = StoreError;
+            return null;
+        }
     }
 
     string Message(AgentErrorKind kind) => kind switch
