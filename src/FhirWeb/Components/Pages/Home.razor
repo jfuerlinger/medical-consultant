@@ -5,55 +5,64 @@
 
 <PageTitle>Patienten</PageTitle>
 
-<h1>Patienten</h1>
+<div class="page">
+    <SideNav />
 
-<div class="card">
-    <form method="get" class="search">
-        <label for="q">Name</label>
-        <input id="q" name="q" type="search" value="@Q" />
-        <button type="submit">Suchen</button>
-    </form>
-</div>
+    <div class="content">
+        <section class="card">
+            <h1>Patienten</h1>
+            <form method="get" class="search">
+                <label for="q">Name</label>
+                <input id="q" name="q" type="search" value="@Q" />
+                <button type="submit">Suchen</button>
+            </form>
+        </section>
 
-<div class="card">
-    @if (failed)
-    {
-        <p class="state error">@FhirErrors.Message</p>
-    }
-    else if (patients is null)
-    {
-        <p class="state">Wird geladen …</p>
-    }
-    else if (patients.Count == 0)
-    {
-        <p class="state">Keine Patienten gefunden.</p>
-    }
-    else
-    {
-        <div class="table-scroll" tabindex="0" role="region" aria-label="Patienten">
-            <table>
-                <thead>
-                    <tr><th>Name</th><th>Geschlecht</th><th>Geburtsdatum</th><th>Sterbedatum</th><th>Ort</th></tr>
-                </thead>
-                <tbody>
-                    @foreach (var p in patients)
-                    {
-                        <tr>
-                            <td><a href="@($"patient/{Uri.EscapeDataString(p.Id ?? "")}")">@p.Name</a></td>
-                            <td>@p.Gender</td>
-                            <td class="date">@p.BirthDate</td>
-                            <td class="date">@p.Deceased</td>
-                            <td>@p.City</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-        @if (patients.Count == Limit)
-        {
-            <p class="state">Es werden höchstens @Limit Patienten angezeigt. Suche verfeinern.</p>
-        }
-    }
+        <section class="card">
+            @if (failed)
+            {
+                <p class="state error">@FhirErrors.Message</p>
+            }
+            else if (patients is null)
+            {
+                <p class="state">Wird geladen …</p>
+            }
+            else if (patients.Count == 0)
+            {
+                <p class="state">Keine Patienten gefunden.</p>
+            }
+            else
+            {
+                <div class="table-scroll" tabindex="0" role="region" aria-label="Patienten">
+                    <table class="patients">
+                        <thead>
+                            <tr><th>Name</th><th>Geschlecht</th><th>Geburtsdatum</th><th>Sterbedatum</th><th>Ort</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in patients)
+                            {
+                                <tr>
+                                    <td>
+                                        <a class="patient-link" href="@($"patient/{Uri.EscapeDataString(p.Id ?? "")}")">
+                                            <span class="initials" aria-hidden="true">@Initials(p.Name)</span>@p.Name
+                                        </a>
+                                    </td>
+                                    <td>@p.Gender</td>
+                                    <td class="date">@p.BirthDate</td>
+                                    <td class="date">@p.Deceased</td>
+                                    <td>@p.City</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (patients.Count == Limit)
+                {
+                    <p class="state">Es werden höchstens @Limit Patienten angezeigt. Suche verfeinern.</p>
+                }
+            }
+        </section>
+    </div>
 </div>
 
 @code {
@@ -76,5 +85,17 @@
             Logger.LogError(ex, "FHIR-Abfrage für die Patientenliste fehlgeschlagen");
             failed = true;
         }
+    }
+
+    // Anfangsbuchstaben des ersten und letzten Namensteils, z. B. "Ezekiel Walter" → "EW"
+    static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length switch
+        {
+            0 => "",
+            1 => parts[0][..1].ToUpperInvariant(),
+            _ => (parts[0][..1] + parts[^1][..1]).ToUpperInvariant(),
+        };
     }
 }
