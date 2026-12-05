@@ -1,0 +1,130 @@
+using FhirData;
+using Microsoft.EntityFrameworkCore;
+
+namespace FhirWeb;
+
+/// <summary>Eine gespeicherte Runde (Tabelle chat_rounds).</summary>
+public sealed class ChatRoundEntity
+{
+    public long Id { get; set; }
+    public string PatientId { get; set; } = "";
+    public string Question { get; set; } = "";
+    public string Answer { get; set; } = "";
+    public string Model { get; set; } = "";
+    public DateTimeOffset AskedAt { get; set; }
+    public List<ToolCallEntity> ToolCalls { get; set; } = [];
+}
+
+/// <summary>Ein gespeicherter Tool-Aufruf einer Runde (Tabelle chat_tool_calls); Dauer in Ticks.</summary>
+public sealed class ToolCallEntity
+{
+    public long Id { get; set; }
+    public long RoundId { get; set; }
+    public int Position { get; set; }
+    public string Name { get; set; } = "";
+    public string Arguments { get; set; } = "";
+    public string Result { get; set; } = "";
+    public long DurationTicks { get; set; }
+}
+
+/// <summary>Chat-Verlauf in der Datenbank chat. Providerneutral (PostgreSQL im Betrieb, SQLite in den Tests).</summary>
+public sealed class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbContext(options)
+{
+    public DbSet<ChatRoundEntity> Rounds => Set<ChatRoundEntity>();
+    public DbSet<ToolCallEntity> ToolCalls => Set<ToolCallEntity>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ChatRoundEntity>(round =>
+        {
+            round.ToTable("chat_rounds");
+            round.HasKey(r => r.Id);
+            round.Property(r => r.Id).ValueGeneratedOnAdd();
+            round.HasIndex(r => r.PatientId);
+            round.HasMany(r => r.ToolCalls).WithOne().HasForeignKey(c => c.RoundId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ToolCallEntity>(call =>
+        {
+            call.ToTable("chat_tool_calls");
+            call.HasKey(c => c.Id);
+            call.Property(c => c.Id).ValueGeneratedOnAdd();
+        });
+    }
+}
+
+/// <summary>Verlauf in der Datenbank (Singleton): überlebt Neustarts. Ein kurzlebiger Kontext je Aufruf;
+/// das Schema entsteht beim ersten erfolgreichen Zugriff per EnsureCreated (ohne Migrations).</summary>
+public sealed class EfChatStore(IDbContextFactory<ChatDbContext> factory) : IChatStore
+{
+    readonly Lock schemaLock = new();
+    volatile bool schemaReady;
+
+    public IReadOnlyList<ChatRound> GetRounds(string patientId)
+    {
+        using var db = Open();
+        return db.Rounds.AsNoTracking()
+            .Where(r => r.PatientId == patientId)
+            .OrderBy(r => r.Id)
+            .Include(r => r.ToolCalls.OrderBy(c => c.Position))
+            .AsEnumerable()
+            .Select(r => new ChatRound(r.Question, r.Answer, r.Model, r.AskedAt,
+                r.ToolCalls.Select(c => new ToolCallRecord(c.Name, c.Arguments, c.Result, TimeSpan.FromTicks(c.DurationTicks))).ToList()))
+            .ToList();
+    }
+
+    public void Append(string patientId, ChatRound round)
+    {
+        using var db = Open();
+        db.Rounds.Add(new ChatRoundEntity
+        {
+            PatientId = patientId,
+            Question = round.Question,
+            Answer = round.Answer,
+            Model = round.Model,
+            // Npgsql nimmt bei timestamptz nur Offset 0 an
+            AskedAt = round.AskedAt.ToUniversalTime(),
+            ToolCalls = round.ToolCalls.Select((c, i) => new ToolCallEntity
+            {
+                Position = i,
+                Name = c.Name,
+                Arguments = c.Arguments,
+                Result = c.Result,
+                DurationTicks = c.Duration.Ticks,
+            }).ToList(),
+        });
+        db.SaveChanges();
+    }
+
+    public void Clear(string patientId)
+    {
+        using var db = Open();
+        var rounds = db.Rounds.Where(r => r.PatientId == patientId).Include(r => r.ToolCalls).ToList();
+        if (rounds.Count == 0) return;
+        db.Rounds.RemoveRange(rounds);
+        db.SaveChanges();
+    }
+
+    ChatDbContext Open()
+    {
+        var db = factory.CreateDbContext();
+        if (schemaReady) return db;
+        try
+        {
+            // Erst nach Erfolg merken; scheitert es, versucht es der nächste Zugriff erneut
+            lock (schemaLock)
+            {
+                if (!schemaReady)
+                {
+                    db.Database.EnsureCreated();
+                    schemaReady = true;
+                }
+            }
+            return db;
+        }
+        catch
+        {
+            db.Dispose();
+            throw;
+        }
+    }
+}
