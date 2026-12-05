@@ -19,7 +19,7 @@
         }
         @if (Unit is not null)
         {
-            <!text class="chart-label" x="0" y="@N(Top - 10)">@Unit</!text>
+            <!text class="chart-label chart-unit" x="0" y="@N(Top - 14)">@Unit</!text>
         }
         @for (var s = 0; s < Lines.Count; s++)
         {
@@ -111,7 +111,7 @@
     [Parameter, EditorRequired] public IReadOnlyList<string?> Units { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<Line> Lines { get; set; } = [];
 
-    const double Width = 480, Height = 240, Left = 48, Right = 16, Top = 28, Bottom = 30;
+    const double Width = 800, Height = 250, Left = 48, Right = 16, Top = 44, Bottom = 30;
 
     int[] days = [];
     double minDay, maxDay, minY, maxY;
@@ -127,7 +127,7 @@
 
     protected override void OnParametersSet()
     {
-        days = Dates.Select(d => ParseDate(d).DayNumber).ToArray();
+        days = Dates.Select(d => TrendView.ParseDate(d).DayNumber).ToArray();
         minDay = days.Min();
         maxDay = days.Max();
 
@@ -178,14 +178,6 @@
         var normalized = raw / magnitude;
         return (normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * magnitude;
     }
-
-    // FHIR erlaubt Teil-Daten ("2020", "2020-03"): auf den Monats- bzw. Jahresanfang legen
-    static DateOnly ParseDate(string date) => date.Length switch
-    {
-        4 => new DateOnly(int.Parse(date, CultureInfo.InvariantCulture), 1, 1),
-        7 => DateOnly.ParseExact(date, "yyyy-MM", CultureInfo.InvariantCulture),
-        _ => DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture),
-    };
 
     static string N(double value) => Math.Round(value, 2).ToString(CultureInfo.InvariantCulture);
 }

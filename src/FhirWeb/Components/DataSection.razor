@@ -1,11 +1,13 @@
 @* Ein Bereich der Akte als Karte: lädt seine Daten selbst (Stream-Rendering) und zeigt Lade-, Leer- oder Fehlerzustand.
-   Statt der Tabelle (Columns/Row) kann Content eigenen Inhalt rendern, z. B. ein Diagramm. *@
+   Statt der Tabelle (Columns/Row) kann Content eigenen Inhalt rendern, z. B. ein Diagramm. Header steht in jedem
+   Zustand unter der Überschrift (z. B. Umschalter, die auch ohne Daten bedienbar bleiben). *@
 @typeparam TItem
 @attribute [StreamRendering]
 @inject ILogger<DataSection<TItem>> Logger
 
-<section class="card data-section @Class">
-    <h2>@Title</h2>
+<section class="card data-section @Class" id="@Id">
+    <h2 class="@(HideTitle ? "visually-hidden" : null)">@Title</h2>
+    @Header
     @if (failed)
     {
         <p class="state error">@FhirErrors.Message</p>
@@ -46,6 +48,10 @@
     [Parameter] public RenderFragment<TItem>? Row { get; set; }
     [Parameter] public RenderFragment<List<TItem>>? Content { get; set; }
     [Parameter] public string? Class { get; set; }
+    [Parameter] public string? Id { get; set; }
+    [Parameter] public RenderFragment? Header { get; set; }
+    /// <summary>Überschrift nur für Screenreader (Karte ohne sichtbaren Titel).</summary>
+    [Parameter] public bool HideTitle { get; set; }
 
     List<TItem>? items;
     bool failed;
