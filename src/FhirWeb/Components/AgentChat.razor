@@ -1,0 +1,220 @@
+@* Chat mit dem Modell zur geöffneten Akte (einzige interaktive Komponente). Verlauf je Patient aus IChatStore,
+   Tool-Aufrufe der laufenden Frage erscheinen live. Alle Texte nur über Razor-Ausdrücke, also HTML-kodiert. *@
+@rendermode InteractiveServer
+@implements IDisposable
+@using System.Globalization
+@inject IChatStore Store
+@inject ChatSettings Settings
+@inject IServiceProvider Services
+@inject ILogger<AgentChat> Logger
+
+<aside class="card chat" aria-labelledby="chat-title">
+    <h2 id="chat-title">Fragen an das Modell</h2>
+    <p class="chat-model">Modell: @Settings.Model</p>
+
+    @if (rounds.Count == 0 && pending is null)
+    {
+        <p class="state">Noch keine Fragen gestellt.</p>
+    }
+    else
+    {
+        <ol class="chat-history">
+            @foreach (var round in rounds)
+            {
+                <li class="chat-round">
+                    <p class="chat-question">@round.Question</p>
+                    <p class="chat-answer">@round.Answer</p>
+                    @ToolCalls(round.ToolCalls)
+                </li>
+            }
+            @if (pending is not null)
+            {
+                <li class="chat-round">
+                    <p class="chat-question">@pending</p>
+                    @ToolCalls(live)
+                </li>
+            }
+        </ol>
+    }
+
+    <p class="chat-status" role="status">@(busy ? "Modell arbeitet …" : null)<span class="visually-hidden">@announcement</span></p>
+    @if (error is not null)
+    {
+        <p class="state error" role="alert">@error</p>
+    }
+
+    <div class="chat-input">
+        <label for="chat-question">Frage zur Akte</label>
+        <textarea id="chat-question" rows="3" maxlength="2000" disabled="@(busy || !ready)"
+                  @ref="textarea" @bind="input" @bind:event="oninput"></textarea>
+        <div class="chat-actions">
+            <button type="button" disabled="@(busy || !ready)" @onclick="AskAsync">Fragen</button>
+            <button type="button" class="secondary" disabled="@(busy || !ready)" @onclick="ClearHistory">Verlauf löschen</button>
+        </div>
+    </div>
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public string PatientId { get; set; } = "";
+    [Parameter, EditorRequired] public string PatientName { get; set; } = "";
+
+    static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    static readonly AgentOptions Options = new();
+
+    IReadOnlyList<ChatRound> rounds = [];
+    List<ToolCallRecord> live = [];
+    string input = "";
+    string? pending, error, loadedFor, announcement;
+    bool busy, ready, focusInput;
+    ElementReference textarea;
+    CancellationTokenSource cts = new();
+
+    protected override void OnParametersSet()
+    {
+        // Bei Wechsel des Patienten (erweiterte Navigation behält die Komponente) laufende Frage abbrechen
+        if (PatientId == loadedFor) return;
+        Cancel();
+        busy = false;
+        pending = error = announcement = null;
+        input = "";
+        live = [];
+        rounds = Store.GetRounds(PatientId);
+        loadedFor = PatientId;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Eingaben erst freigeben, wenn die Verbindung steht (vorher läuft nur das Prerendering)
+        if (firstRender)
+        {
+            ready = true;
+            StateHasChanged();
+        }
+        else if (focusInput)
+        {
+            // Nach einer Frage war das Textfeld gesperrt; Fokus zurück, damit die Tastatur dort weitermacht
+            focusInput = false;
+            await textarea.FocusAsync();
+        }
+    }
+
+    async Task AskAsync()
+    {
+        var question = input.Trim();
+        if (busy || question.Length == 0) return;
+
+        var patientId = PatientId;
+        var run = cts;
+        busy = true;
+        error = announcement = null;
+        pending = question;
+        live = [];
+        // Verlauf aus dem Store (geteilt zwischen Tabs), nicht der Stand beim letzten Rendern
+        rounds = Store.GetRounds(patientId);
+
+        try
+        {
+            var agent = new AgentLoop(
+                Services.GetRequiredService<OllamaClient>(),
+                new FhirTools(Services.GetRequiredService<FhirClient>()),
+                Options);
+            var context = new AgentContext(
+                rounds.Select(r => new ChatExchange(r.Question, r.Answer)).ToList(),
+                patientId, PatientName,
+                call => _ = InvokeAsync(() =>
+                {
+                    if (run != cts) return;
+                    live.Add(call);
+                    StateHasChanged();
+                }));
+
+            var result = await agent.RunAsync(Settings.Model, question, context, run.Token);
+            if (run.IsCancellationRequested) return;
+
+            if (result.ErrorKind == AgentErrorKind.None && !string.IsNullOrEmpty(result.Answer))
+            {
+                Store.Append(patientId, new ChatRound(question, result.Answer, Settings.Model, DateTimeOffset.Now, result.ToolCallRecords));
+                input = "";
+                announcement = "Antwort erhalten.";
+            }
+            else
+            {
+                Logger.LogError("Frage an {Model} für Patient {PatientId} fehlgeschlagen ({ErrorKind}): {Error}",
+                    Settings.Model, patientId, result.ErrorKind, result.Error ?? "leere Antwort");
+                error = Message(result.ErrorKind);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (run.IsCancellationRequested) return;
+            Logger.LogError(ex, "Frage an {Model} für Patient {PatientId} fehlgeschlagen", Settings.Model, patientId);
+            error = Message(AgentErrorKind.Other);
+        }
+        finally
+        {
+            if (run == cts)
+            {
+                busy = false;
+                pending = null;
+                live = [];
+                rounds = Store.GetRounds(patientId);
+                focusInput = true;
+            }
+        }
+    }
+
+    void ClearHistory()
+    {
+        if (busy) return;
+        Store.Clear(PatientId);
+        rounds = [];
+        error = null;
+    }
+
+    string Message(AgentErrorKind kind) => kind switch
+    {
+        AgentErrorKind.OllamaUnreachable => $"Ollama ist nicht erreichbar ({Settings.OllamaUrl}).",
+        AgentErrorKind.ModelNotFound => $"Das Modell „{Settings.Model}“ ist in Ollama nicht installiert. Installieren mit: ollama pull {Settings.Model}",
+        AgentErrorKind.Timeout => "Zeitüberschreitung: Das Modell hat nicht rechtzeitig geantwortet.",
+        AgentErrorKind.MaxIterations => $"Keine finale Antwort nach {Options.MaxIterations} Iterationen. Bitte die Frage anders formulieren.",
+        _ => "Die Frage konnte nicht beantwortet werden (Fehler bei Ollama oder dem FHIR-Server).",
+    };
+
+    static string Seconds(TimeSpan duration) => duration.TotalSeconds.ToString("0.0", German) + " s";
+
+    RenderFragment ToolCalls(IReadOnlyList<ToolCallRecord> calls) =>
+        @<text>
+            @if (calls.Count > 0)
+            {
+                <ul class="chat-tools" aria-label="Tool-Aufrufe">
+                    @foreach (var call in calls)
+                    {
+                        <li class="chat-tool">
+                            <div class="chat-tool-head">
+                                <code>@call.Name</code>
+                                <span class="chat-duration">@Seconds(call.Duration)</span>
+                            </div>
+                            <code class="chat-args">@call.Arguments</code>
+                            <details>
+                                <summary>Ergebnis</summary>
+                                <pre tabindex="0">@call.Result</pre>
+                            </details>
+                        </li>
+                    }
+                </ul>
+            }
+        </text>;
+
+    void Cancel()
+    {
+        cts.Cancel();
+        cts.Dispose();
+        cts = new();
+    }
+
+    public void Dispose()
+    {
+        cts.Cancel();
+        cts.Dispose();
+    }
+}

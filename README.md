@@ -13,10 +13,10 @@ Tool-Calling eine FHIR-Akte abfragt. **Ausschließlich synthetische Daten (Synth
              │  FhirAgent (.NET 11) │ ───────────────────────────────────► │  Ollama  :11434        │ │
              │  Ressource fhir-agent│ ◄─────────────── tool_calls / Antwort│  extern, nativ (Metal) │ │
              │  (Start per Knopf)   │                                      │  medgemma2 / gemma4    │ │
-             │  AgentLoop           │                                      └────────────────────────┘ │
+             │  AgentLoop (FhirData)│                                      └────────────────────────┘ │
              │   ├ max. Iterationen │                                                                 │
-             │   └ Konsolen-Logging │                                                                 │
-             │  FhirTools           │  GET Patient/Condition/Observation/  ┌────────────────────────┐ │
+             │   └ IAgentLog→Konsole│                                                                 │
+             │  FhirTools (FhirData)│  GET Patient/Condition/Observation/  ┌────────────────────────┐ │
              │   └ Bundle kürzen    │      MedicationRequest/Encounter     │  HAPI FHIR R4  :8080   │ │
              │                      │ ───────────────────────────────────► │  Container `hapi`      │ │
   Antwort ◄──└───┬──────────────────┘ ◄──────────────── FHIR-Bundle (JSON) └──────────┬─────────────┘ │
@@ -34,6 +34,10 @@ Daneben läuft im App Host die Web-UI **FhirWeb** (Ressource `fhir-web`, <http:/
 GET dieselben FHIR-Ressourcen wie die `FhirTools` und nutzt dafür die gemeinsame Bibliothek `src/FhirData/`
 (FHIR-Client und Aufbereitung), sodass Agent und UI dieselben Daten gleich zeigen.
 
+Auch Agent-Loop (`AgentLoop`), Tools (`FhirTools`) und Ollama-Client (`OllamaClient`) liegen in `src/FhirData/`.
+Die Konsole (`src/FhirAgent/`) und das Chat-Panel der Web-UI nutzen denselben Loop; er schreibt nicht selbst auf die
+Konsole, sondern meldet seine Schritte über `IAgentLog` (die Konsole bildet das auf ihr farbiges Logging ab).
+
 Der **Aspire App Host** (`src/AppHost/`) orchestriert die lokale Infrastruktur:
 
 - **PostgreSQL** mit dem Standard-Image der Aspire-Integration und dem benannten Volume `medical-consultant-pgdata`
@@ -43,7 +47,8 @@ Der **Aspire App Host** (`src/AppHost/`) orchestriert die lokale Infrastruktur:
 - **Ollama** als externer Dienst auf dem Host (`http://localhost:11434`), bewusst kein Container: Container unter
   macOS haben keinen Metal-Zugriff, die Modelle würden nur auf der CPU laufen.
 - **FhirAgent** als Ressource `fhir-agent`, die nicht automatisch startet, sondern auf Knopfdruck im Dashboard.
-- **FhirWeb** als Ressource `fhir-web` (Web-UI, siehe unten), startet automatisch, sobald HAPI healthy ist.
+- **FhirWeb** als Ressource `fhir-web` (Web-UI, siehe unten), startet automatisch, sobald HAPI healthy ist, und
+  bekommt wie `fhir-agent` die Ollama-URL (`OLLAMA_URL`) für das Chat-Panel.
 
 **Agent-Loop:** Frage + Tool-Schemas an Ollama → Modell liefert `tool_calls` → `FhirTools` führt FHIR-Suchen aus,
 kürzt die Bundles auf kompaktes JSON (nur relevante Felder, Duplikate zusammengefasst) → Ergebnis als
@@ -163,17 +168,27 @@ Ein Patient mit Diabetes/Hypertonie lässt sich so finden:
 ## Web-UI
 
 `src/FhirWeb/` ist eine Blazor-Web-App (statisches Server-Rendering, kein JavaScript-Framework), die die FHIR-Daten
-**nur lesend** anzeigt:
+**nur lesend** anzeigt; nur das Chat-Panel der Akte läuft interaktiv (Interactive Server):
 
 - **Patientenliste** (`/`): die ersten 20 Patienten bzw. die Namenssuche (mehrere Wörter = alle müssen passen),
   höchstens 20 Treffer, mit Name, Geschlecht, Geburtsdatum, Sterbedatum und Ort.
 - **Akte** (`/patient/{id}`): Dashboard aus Karten – Stammdaten als Kopf, darunter die Verlaufsdiagramme HbA1c
   (LOINC 4548-4) und Blutdruck systolisch/diastolisch (Panel 85354-9), danach die Bereiche Diagnosen,
   Beobachtungen (letzter Wert je Messgröße), Medikation und die 20 neuesten Kontakte, aufbereitet wie die
-  Agent-Tools. Unter ca. 900px Breite steht alles einspaltig.
+  Agent-Tools. Die Karten stehen einspaltig neben dem Chat-Panel, unter ca. 900px steht das Panel unter der Akte.
 - **Diagramme**: serverseitig gerenderte SVGs ohne JavaScript, x-Achse zeitproportional, je Diagramm höchstens die
   200 neuesten Werte. Unter jedem Diagramm stehen die Werte als aufklappbare Tabelle („Werte als Tabelle“,
   Textalternative).
+- **Chat-Panel** „Fragen an das Modell“ (rechts neben der Akte, unter ca. 900px darunter): Fragen zum geöffneten
+  Patienten gehen an den Agent-Loop. Der Patientenbezug ist fest (die `patient_id` der Seite steht im System-Prompt,
+  `search_patient` entfällt), Rückfragen beziehen sich auf die bisherigen Fragen und Antworten (höchstens die letzten
+  10 Runden, ohne Tool-Ergebnisse). Unter jeder Antwort stehen die Tool-Aufrufe mit Name, Argumenten und Dauer, das
+  Ergebnis ist aufklappbar („Ergebnis“); während eine Frage läuft, erscheinen sie live und die Eingabe ist gesperrt
+  („Modell arbeitet …“). Antworten erscheinen als reiner Text, ohne Markdown.
+- **Verlauf**: je Patient im Arbeitsspeicher der Web-App, geteilt zwischen Tabs, bleibt beim Neuladen erhalten und ist
+  nach einem Neustart leer. Nur erfolgreiche Antworten kommen hinein; „Verlauf löschen“ leert ihn für den Patienten.
+- **Verbindungsabbruch** (z. B. Neustart der Web-App): ein deutscher Hinweis unten auf der Seite, nach erfolglosen
+  Verbindungsversuchen mit Knopf „Neu laden“.
 
 Hell oder dunkel folgt der Systemeinstellung (`prefers-color-scheme`); alle Farben sind CSS-Variablen in
 `wwwroot/app.css`, einen eigenen Umschalter gibt es nicht.
@@ -184,6 +199,19 @@ Einzeln neben einem laufenden HAPI (Default `http://localhost:8080/fhir/`, sonst
 ```powershell
 dotnet run --project src/FhirWeb
 ```
+
+Für das Chat-Panel muss **Ollama laufen** und das Modell installiert sein. Das Modell kommt aus `Agent:Model` in
+`src/FhirWeb/appsettings.json` (Standard `medgemma2:e4b`), überschreibbar per Umgebungsvariable `Agent__Model`; die
+Ollama-URL aus `OLLAMA_URL` (setzt der App Host), sonst `http://localhost:11434`. Fehler zeigt das Panel auf Deutsch,
+die Akte bleibt sichtbar und der Verlauf unverändert:
+
+| Fall | Meldung |
+|---|---|
+| Ollama nicht erreichbar | „Ollama ist nicht erreichbar (*OLLAMA_URL*).“ |
+| Modell fehlt (HTTP 404) | „Das Modell „*Modell*“ ist in Ollama nicht installiert. Installieren mit: ollama pull *Modell*“ |
+| Zeitüberschreitung (10 min) | „Zeitüberschreitung: Das Modell hat nicht rechtzeitig geantwortet.“ |
+| keine finale Antwort | „Keine finale Antwort nach 8 Iterationen. Bitte die Frage anders formulieren.“ |
+| sonstiger Fehler | „Die Frage konnte nicht beantwortet werden (Fehler bei Ollama oder dem FHIR-Server).“ |
 
 Die UI lauscht nur auf localhost, hat kein Login und schreibt nichts nach FHIR. Jede Seite trägt den Hinweis
 „Synthetische Daten – kein Medizinprodukt, keine klinischen Entscheidungen“: Sie ist ausschließlich für die
@@ -199,7 +227,11 @@ dotnet test tests/FhirAgent.Tests/FhirAgent.Tests.csproj
 Die xUnit-Tests prüfen `FhirTools` (`FhirToolsTests`) und die gemeinsame Aufbereitung `FhirRecords` aus
 `src/FhirData/` (`FhirRecordsTests`: Patientensuche, Einzelpatient, ID-Prüfung, Diagnosen, Beobachtungen,
 Verläufe HbA1c/Blutdruck, Medikation, Kontakte, Serverfehler) gegen einen gefälschten FHIR-Server mit synthetischen
-Bundles; dafür müssen weder der FHIR-Server noch Ollama laufen.
+Bundles. `AgentLoopTests` prüfen den Agent-Loop gegen ein gefälschtes Ollama (`FakeOllamaHandler`): Antwort mit und
+ohne Tool-Aufruf, erfasste Tool-Aufrufe, Verlauf (höchstens 10 Runden), Patientenbezug im System-Prompt und die
+Fehlerarten (Ollama nicht erreichbar, Modell fehlt, maximale Iterationen). `InMemoryChatStoreTests` prüfen den
+Chat-Verlauf der Web-UI (Anhängen, getrennt je Patient, Löschen). Dafür müssen weder der FHIR-Server noch Ollama
+laufen.
 
 ## Ausblick: Übertragung auf Azure (nicht umgesetzt)
 

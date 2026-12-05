@@ -1,14 +1,16 @@
 using FhirData;
+using FhirWeb;
 using FhirWeb.Components;
 
-// Nur lesende Web-UI für die FHIR-Akte: statisches SSR mit Stream-Rendering, nur localhost (launchSettings), kein Login.
+// Nur lesende Web-UI für die FHIR-Akte: statisches SSR mit Stream-Rendering, nur das Chat-Panel läuft interaktiv (Server).
+// Nur localhost (launchSettings), kein Login.
 var builder = WebApplication.CreateBuilder(args);
 
 // Statische Assets (app.css, blazor.web.js) auch ohne Development-Umgebung aus dem Build-Output ausliefern,
 // z. B. bei `dotnet run --no-launch-profile`; sonst fehlen sie bzw. kommen komprimiert leer an
 builder.WebHost.UseStaticWebAssets();
 
-builder.Services.AddRazorComponents();
+builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
 // Basis-URL aus FHIR_URL (setzt der App Host), sonst der lokale HAPI. Ohne "/" am Ende fiele "fhir/" bei relativen URLs weg.
 var fhirUrl = builder.Configuration["FHIR_URL"] is { Length: > 0 } configured ? configured : "http://localhost:8080/fhir/";
@@ -27,6 +29,18 @@ builder.Services.AddHttpClient("fhir", http =>
     });
 builder.Services.AddScoped<FhirRecords>();
 
+// Chat-Panel: Ollama aus OLLAMA_URL (setzt der App Host), Modell aus Agent:Model; Timeout wie beim Konsolen-Agent
+var ollamaUrl = builder.Configuration["OLLAMA_URL"] is { Length: > 0 } ollamaConfigured ? ollamaConfigured : "http://localhost:11434";
+var model = builder.Configuration["Agent:Model"] is { Length: > 0 } modelConfigured ? modelConfigured : "medgemma2:e4b";
+
+builder.Services.AddHttpClient<OllamaClient>(http =>
+{
+    http.BaseAddress = new Uri(ollamaUrl);
+    http.Timeout = TimeSpan.FromMinutes(10);
+});
+builder.Services.AddSingleton(new ChatSettings(model, ollamaUrl));
+builder.Services.AddSingleton<IChatStore, InMemoryChatStore>();
+
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
@@ -36,6 +50,7 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 
 app.MapStaticAssets();
-app.MapRazorComponents<App>();
+app.MapRazorComponents<App>()
+    .AddInteractiveServerRenderMode();
 
 app.Run();

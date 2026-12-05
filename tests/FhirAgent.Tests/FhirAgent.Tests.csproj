@@ -16,6 +16,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/FhirAgent/FhirAgent.csproj" />
     <ProjectReference Include="../../src/FhirData/FhirData.csproj" />
+    <ProjectReference Include="../../src/FhirWeb/FhirWeb.csproj" />
   </ItemGroup>
 
   <ItemGroup>

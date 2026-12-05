@@ -13,6 +13,12 @@
 
 <body>
     <Routes />
+    @* Ersetzt die englische Standard-Anzeige von Blazor bei Verbindungsabbruch (nur das Chat-Panel ist interaktiv) *@
+    <div id="components-reconnect-modal" aria-live="assertive">
+        <p class="reconnect-retrying">Verbindung zum Server unterbrochen. Neuer Verbindungsversuch …</p>
+        <p class="reconnect-lost">Die Verbindung zum Server ist verloren. Für Fragen an das Modell bitte die Seite neu laden.</p>
+        <button type="button" onclick="location.reload()">Neu laden</button>
+    </div>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 

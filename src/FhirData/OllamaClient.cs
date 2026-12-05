@@ -1,7 +1,8 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 
-namespace FhirAgent;
+namespace FhirData;
 
 /// <summary>Minimaler Client für Ollama POST /api/chat (nicht-streamend, mit tools).</summary>
 public sealed class OllamaClient(HttpClient http)
@@ -29,7 +30,7 @@ public sealed class OllamaClient(HttpClient http)
         using var response = await http.PostAsJsonAsync("/api/chat", request, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"Ollama {(int)response.StatusCode}: {body}");
+            throw new OllamaException(response.StatusCode, $"Ollama {(int)response.StatusCode}: {body}");
 
         var json = JsonNode.Parse(body)!.AsObject();
         return new ChatResult(
@@ -38,4 +39,10 @@ public sealed class OllamaClient(HttpClient http)
             json["eval_count"]?.GetValue<int>() ?? 0,
             DateTime.UtcNow - started);
     }
+}
+
+/// <summary>Nicht-2xx-Antwort von Ollama; 404 bedeutet z. B. ein nicht installiertes Modell.</summary>
+public sealed class OllamaException(HttpStatusCode statusCode, string message) : InvalidOperationException(message)
+{
+    public HttpStatusCode StatusCode { get; } = statusCode;
 }
