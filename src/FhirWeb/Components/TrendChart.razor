@@ -1,0 +1,191 @@
+@* Verlaufsdiagramm als serverseitig gerendertes SVG (ohne JavaScript): zeitproportionale x-Achse, eine oder mehrere
+   Linien mit Punkten, darunter die Werte als Tabelle (Textalternative). Zahlen in SVG-Attributen immer invariant.
+   <!text> statt <text>, weil Razor <text> als eigenes Steuer-Tag ohne Attribute behandelt. *@
+@using System.Globalization
+
+<figure class="chart">
+    <svg viewBox="0 0 @N(Width) @N(Height)" role="img" aria-label="@AriaLabel">
+        @foreach (var tick in yTicks)
+        {
+            <line class="chart-grid" x1="@N(Left)" y1="@N(Y(tick))" x2="@N(Width - Right)" y2="@N(Y(tick))" />
+            <!text class="chart-label" x="@N(Left - 6)" y="@N(Y(tick) + 4)" text-anchor="end">@N(tick)</!text>
+        }
+        <line class="chart-axis" x1="@N(Left)" y1="@N(Top)" x2="@N(Left)" y2="@N(Height - Bottom)" />
+        <line class="chart-axis" x1="@N(Left)" y1="@N(Height - Bottom)" x2="@N(Width - Right)" y2="@N(Height - Bottom)" />
+        @foreach (var (x, label, anchor) in xTicks)
+        {
+            <line class="chart-axis" x1="@N(x)" y1="@N(Height - Bottom)" x2="@N(x)" y2="@N(Height - Bottom + 4)" />
+            <!text class="chart-label" x="@N(x)" y="@N(Height - Bottom + 18)" text-anchor="@anchor">@label</!text>
+        }
+        @if (Unit is not null)
+        {
+            <!text class="chart-label" x="0" y="@N(Top - 10)">@Unit</!text>
+        }
+        @for (var s = 0; s < Lines.Count; s++)
+        {
+            var line = Lines[s];
+            var css = $"series series-{s}";
+            @if (days.Length > 1)
+            {
+                <polyline class="@css" points="@string.Join(" ", days.Select((d, i) => $"{N(X(d))},{N(Y(line.Values[i]))}"))" />
+            }
+            @for (var i = 0; i < days.Length; i++)
+            {
+                @if (line.Dashed)
+                {
+                    <rect class="@css marker" x="@N(X(days[i]) - 3.5)" y="@N(Y(line.Values[i]) - 3.5)" width="7" height="7" />
+                }
+                else
+                {
+                    <circle class="@css marker" cx="@N(X(days[i]))" cy="@N(Y(line.Values[i]))" r="3.5" />
+                }
+            }
+        }
+    </svg>
+
+    @if (Lines.Count > 1)
+    {
+        <ul class="chart-legend">
+            @for (var s = 0; s < Lines.Count; s++)
+            {
+                <li>
+                    <svg viewBox="0 0 28 10" aria-hidden="true">
+                        <line class="series series-@s" x1="0" y1="5" x2="28" y2="5" />
+                        @if (Lines[s].Dashed)
+                        {
+                            <rect class="series series-@s marker" x="10.5" y="1.5" width="7" height="7" />
+                        }
+                        else
+                        {
+                            <circle class="series series-@s marker" cx="14" cy="5" r="3.5" />
+                        }
+                    </svg>
+                    @Lines[s].Name
+                </li>
+            }
+        </ul>
+    }
+
+    <details>
+        <summary>Werte als Tabelle</summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Werte @Label">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Datum</th>
+                        @foreach (var line in Lines)
+                        {
+                            <th>@line.Name</th>
+                        }
+                        <th>Einheit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < Dates.Count; i++)
+                    {
+                        var row = i;
+                        <tr>
+                            <td class="date">@Dates[row]</td>
+                            @foreach (var line in Lines)
+                            {
+                                <td>@line.Values[row].ToString(CultureInfo.InvariantCulture)</td>
+                            }
+                            <td>@Units[row]</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </details>
+</figure>
+
+@code {
+    /// <summary>Eine Linie; Values gehören index-gleich zu <see cref="Dates"/>. Dashed: gestrichelt mit eckigen Punkten.</summary>
+    public sealed record Line(string Name, IReadOnlyList<double> Values, bool Dashed = false);
+
+    /// <summary>Name der Messgröße, z. B. "HbA1c" (für aria-label und Tabelle).</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    /// <summary>Datum je Wert (YYYY-MM-DD), aufsteigend.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Dates { get; set; } = [];
+    /// <summary>Einheit je Wert, wie von FHIR geliefert.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string?> Units { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<Line> Lines { get; set; } = [];
+
+    const double Width = 480, Height = 240, Left = 48, Right = 16, Top = 28, Bottom = 30;
+
+    int[] days = [];
+    double minDay, maxDay, minY, maxY;
+    List<double> yTicks = [];
+    List<(double X, string Label, string Anchor)> xTicks = [];
+
+    // Einheit der y-Achse: die des neuesten Werts
+    string? Unit => Units.Count > 0 ? Units[^1] : null;
+
+    string AriaLabel => Dates.Count == 1
+        ? $"Verlauf {Label}, 1 Wert am {Dates[0]}"
+        : $"Verlauf {Label}, {Dates.Count} Werte von {Dates[0]} bis {Dates[^1]}";
+
+    protected override void OnParametersSet()
+    {
+        days = Dates.Select(d => ParseDate(d).DayNumber).ToArray();
+        minDay = days.Min();
+        maxDay = days.Max();
+
+        var values = Lines.SelectMany(l => l.Values).ToList();
+        var (low, high) = (values.Min(), values.Max());
+        if (low == high)
+        {
+            // Alle Werte gleich: symmetrischer Bereich um den Wert, damit nicht durch null geteilt wird
+            var pad = Math.Max(Math.Abs(low) * 0.1, 1);
+            (low, high) = (low - pad, high + pad);
+        }
+        var step = NiceStep((high - low) / 4);
+        minY = Math.Floor(low / step) * step;
+        maxY = Math.Ceiling(high / step) * step;
+        yTicks = [];
+        for (var i = 0; minY + i * step <= maxY + step / 2; i++)
+            yTicks.Add(Math.Round(minY + i * step, 10));
+
+        xTicks = XTicks();
+    }
+
+    /// <summary>Über mehrere Jahre: Jahresmarken (höchstens etwa 6), sonst erstes und letztes Datum.</summary>
+    List<(double, string, string)> XTicks()
+    {
+        if (minDay == maxDay) return [(X(minDay), Dates[0], "middle")];
+
+        var first = DateOnly.FromDayNumber((int)minDay);
+        var last = DateOnly.FromDayNumber((int)maxDay);
+        if (last.Year - first.Year < 2) return [(X(minDay), Dates[0], "start"), (X(maxDay), Dates[^1], "end")];
+
+        var everyYears = (int)Math.Ceiling((last.Year - first.Year) / 6.0);
+        var ticks = new List<(double, string, string)>();
+        for (var year = first.Year + 1; year <= last.Year; year += everyYears)
+            ticks.Add((X(new DateOnly(year, 1, 1).DayNumber), year.ToString(CultureInfo.InvariantCulture), "middle"));
+        return ticks;
+    }
+
+    // Bei nur einem Datum liegt der Punkt in der Mitte der x-Achse
+    double X(double day) => minDay == maxDay
+        ? Left + (Width - Left - Right) / 2
+        : Left + (day - minDay) / (maxDay - minDay) * (Width - Left - Right);
+
+    double Y(double value) => Height - Bottom - (value - minY) / (maxY - minY) * (Height - Top - Bottom);
+
+    static double NiceStep(double raw)
+    {
+        var magnitude = Math.Pow(10, Math.Floor(Math.Log10(raw)));
+        var normalized = raw / magnitude;
+        return (normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * magnitude;
+    }
+
+    // FHIR erlaubt Teil-Daten ("2020", "2020-03"): auf den Monats- bzw. Jahresanfang legen
+    static DateOnly ParseDate(string date) => date.Length switch
+    {
+        4 => new DateOnly(int.Parse(date, CultureInfo.InvariantCulture), 1, 1),
+        7 => DateOnly.ParseExact(date, "yyyy-MM", CultureInfo.InvariantCulture),
+        _ => DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture),
+    };
+
+    static string N(double value) => Math.Round(value, 2).ToString(CultureInfo.InvariantCulture);
+}

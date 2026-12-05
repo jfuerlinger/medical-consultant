@@ -1,6 +1,52 @@
-/* Schlankes eigenes CSS: Desktop-first, Tabellen scrollen auf schmalen Bildschirmen in ihrem Container. */
+/* Schlankes eigenes CSS: Karten-Dashboard, Dark/Light nach Systemeinstellung, Tabellen scrollen auf schmalen Bildschirmen in ihrem Container. */
 *, *::before, *::after {
     box-sizing: border-box;
+}
+
+/* Alle Farben nur hier; Kontrast für Text mindestens 4.5:1 (WCAG AA) in beiden Modi */
+:root {
+    color-scheme: light dark;
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-muted: #f3f5f8;
+    --text: #1f2328;
+    --muted: #57606a;
+    --link: #0b5cad;
+    --border: #d0d7de;
+    --shadow: rgb(31 35 40 / 0.06);
+    --notice-bg: #fff4ce;
+    --notice-text: #3b2f00;
+    --notice-border: #e0c56e;
+    --error: #b42318;
+    --button-bg: #0b5cad;
+    --button-text: #ffffff;
+    --chart-axis: #57606a;
+    --chart-grid: #e4e8ec;
+    --chart-1: #0b5cad;
+    --chart-2: #a34700;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #0d1117;
+        --surface: #161b22;
+        --surface-muted: #1f2630;
+        --text: #e6edf3;
+        --muted: #9da7b3;
+        --link: #6cb6ff;
+        --border: #30363d;
+        --shadow: rgb(0 0 0 / 0.4);
+        --notice-bg: #3b2f00;
+        --notice-text: #ffe08a;
+        --notice-border: #6b5600;
+        --error: #ff8a80;
+        --button-bg: #6cb6ff;
+        --button-text: #0d1117;
+        --chart-axis: #9da7b3;
+        --chart-grid: #2a313a;
+        --chart-1: #6cb6ff;
+        --chart-2: #ffa657;
+    }
 }
 
 body {
@@ -8,13 +54,13 @@ body {
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     font-size: 15px;
     line-height: 1.45;
-    color: #1f2328;
-    background: #fff;
+    color: var(--text);
+    background: var(--bg);
     overflow-wrap: anywhere;
 }
 
 a {
-    color: #0b5cad;
+    color: var(--link);
 }
 
 h1:focus {
@@ -28,7 +74,7 @@ h1 {
 
 h2 {
     font-size: 1.15rem;
-    margin: 1.75rem 0 0.5rem;
+    margin: 0 0 0.75rem;
 }
 
 /* Hinweis: immer sichtbar, bleibt beim Scrollen oben */
@@ -38,8 +84,9 @@ h2 {
     z-index: 10;
     margin: 0;
     padding: 0.4rem 1rem;
-    background: #fff4ce;
-    border-bottom: 1px solid #e0c56e;
+    color: var(--notice-text);
+    background: var(--notice-bg);
+    border-bottom: 1px solid var(--notice-border);
     font-weight: 600;
     text-align: center;
 }
@@ -50,9 +97,10 @@ h2 {
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem 1.5rem;
-    padding: 0.75rem 1rem;
-    background: #f3f5f8;
-    border-bottom: 1px solid #d8dee4;
+    padding: 0.75rem max(1rem, calc((100% - 1200px) / 2 + 1rem));
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 1px 3px var(--shadow);
 }
 
 .site-title {
@@ -62,10 +110,78 @@ h2 {
     text-decoration: none;
 }
 
+.site-header nav a {
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.site-header nav a:hover {
+    text-decoration: underline;
+}
+
 main {
     max-width: 1200px;
     margin: 0 auto;
     padding: 1.25rem 1rem 2rem;
+}
+
+.site-footer {
+    padding: 1rem;
+    color: var(--muted);
+    border-top: 1px solid var(--border);
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+.card {
+    min-width: 0;
+    margin-bottom: 1rem;
+    padding: 1rem 1.25rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 1px 3px var(--shadow);
+}
+
+.card > :last-child {
+    margin-bottom: 0;
+}
+
+/* Akte: Kopf und breite Tabellen über die volle Breite, sonst zwei Spalten; schmal einspaltig */
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.dashboard > .card {
+    margin-bottom: 0;
+}
+
+.dashboard > .patient-card,
+.dashboard > .wide {
+    grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+    .dashboard {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 480px) {
+    main {
+        padding: 1rem 0.75rem 1.5rem;
+    }
+
+    .card {
+        padding: 0.85rem;
+    }
+
+    /* SVG schrumpft mit, Beschriftung in SVG-Einheiten daher größer */
+    .chart .chart-label {
+        font-size: 16px;
+    }
 }
 
 .search {
@@ -73,7 +189,6 @@ main {
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    margin-bottom: 1rem;
 }
 
 .search input {
@@ -82,32 +197,46 @@ main {
     min-width: 0;
     padding: 0.35rem 0.5rem;
     font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--muted);
+    border-radius: 6px;
 }
 
 .search button {
     padding: 0.35rem 0.9rem;
     font: inherit;
+    font-weight: 600;
+    color: var(--button-text);
+    background: var(--button-bg);
+    border: 1px solid var(--button-bg);
+    border-radius: 6px;
+    cursor: pointer;
 }
 
 .state {
-    color: #57606a;
+    color: var(--muted);
 }
 
 .state.error {
-    color: #b42318;
+    color: var(--error);
     font-weight: 600;
+}
+
+.patient-card h1 {
+    margin-bottom: 0.5rem;
 }
 
 .patient-head {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem 2rem;
-    margin: 0 0 1rem;
+    margin: 0;
 }
 
 .patient-head dt {
     font-size: 0.8rem;
-    color: #57606a;
+    color: var(--muted);
 }
 
 .patient-head dd {
@@ -126,13 +255,13 @@ table {
 
 th, td {
     padding: 0.35rem 0.6rem;
-    border-bottom: 1px solid #d8dee4;
+    border-bottom: 1px solid var(--border);
     text-align: left;
     vertical-align: top;
 }
 
 th {
-    background: #f3f5f8;
+    background: var(--surface-muted);
     white-space: nowrap;
 }
 
@@ -143,4 +272,88 @@ td {
 /* Datumswerte nie umbrechen; zu breite Tabellen scrollen im Container */
 td.date {
     white-space: nowrap;
+}
+
+/* Verlaufsdiagramme: SVG skaliert mit der Karte */
+.chart {
+    margin: 0;
+}
+
+.chart > svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.chart-grid {
+    stroke: var(--chart-grid);
+    stroke-width: 1;
+}
+
+.chart-axis {
+    stroke: var(--chart-axis);
+    stroke-width: 1;
+}
+
+.chart-label {
+    fill: var(--muted);
+    font-size: 12px;
+}
+
+.chart .series {
+    fill: none;
+    stroke-width: 2;
+}
+
+.chart .series.marker {
+    stroke: var(--surface);
+    stroke-width: 1;
+}
+
+.chart .series-0 {
+    stroke: var(--chart-1);
+}
+
+.chart .series-1 {
+    stroke: var(--chart-2);
+    stroke-dasharray: 6 4;
+}
+
+.chart .series-0.marker {
+    fill: var(--chart-1);
+}
+
+.chart .series-1.marker {
+    fill: var(--chart-2);
+    stroke-dasharray: none;
+}
+
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.9rem;
+}
+
+.chart-legend li {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.chart-legend svg {
+    width: 28px;
+    height: 10px;
+}
+
+.chart details {
+    margin-top: 0.75rem;
+}
+
+.chart summary {
+    cursor: pointer;
+    color: var(--link);
 }

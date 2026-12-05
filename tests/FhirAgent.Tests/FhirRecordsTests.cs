@@ -244,6 +244,93 @@ public class FhirRecordsTests
             observations);
     }
 
+    // ───────────────────────────── Verläufe ─────────────────────────────
+
+    static JsonObject BloodPressure(string date, params JsonObject[] components)
+    {
+        var panel = Observation("85354-9", "Blutdruck", date);
+        panel["component"] = new JsonArray(components);
+        return panel;
+    }
+
+    [Fact]
+    public async Task GetHbA1cTrend_SortedAscending_QueriesNewestByCode()
+    {
+        handler.Respond("Observation",
+            Observation("4548-4", "HbA1c", "2024-05-02T09:00:00+02:00", 7.14, "%"),
+            Observation("4548-4", "HbA1c", "2023-11-20T09:00:00+01:00", 6.5, "%"),
+            Observation("4548-4", "HbA1c", "2015-03-01T09:00:00+01:00", 5.9, "%"));
+
+        var trend = await records.GetHbA1cTrendAsync("123", ct);
+
+        Assert.Equal(
+            [new("2015-03-01", 5.9, "%"), new("2023-11-20", 6.5, "%"), new TrendPoint("2024-05-02", 7.14, "%")],
+            trend);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("/fhir/Observation", request.AbsolutePath);
+        Assert.Equal("123", Param(request, "patient"));
+        Assert.Equal("http://loinc.org|4548-4", Param(request, "code"));
+        Assert.Equal("-date", Param(request, "_sort"));
+        Assert.Equal("200", Param(request, "_count"));
+    }
+
+    [Fact]
+    public async Task GetBloodPressureTrend_SysDiaFromComponents_QueriesPanelCode()
+    {
+        handler.Respond("Observation",
+            BloodPressure("2024-03-03T10:00:00+01:00", Component("8480-6", 128), Component("8462-4", 84)),
+            BloodPressure("2022-01-10T10:00:00+01:00", Component("8462-4", 79.5), Component("8480-6", 121)));
+
+        var trend = await records.GetBloodPressureTrendAsync("123", ct);
+
+        Assert.Equal(
+            [new("2022-01-10", 121, 79.5, "mm[Hg]"), new BloodPressurePoint("2024-03-03", 128, 84, "mm[Hg]")],
+            trend);
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal("http://loinc.org|85354-9", Param(request, "code"));
+        Assert.Equal("-date", Param(request, "_sort"));
+        Assert.Equal("200", Param(request, "_count"));
+    }
+
+    [Fact]
+    public async Task Trends_EmptyBundle_ReturnEmptyLists()
+    {
+        handler.Respond("Observation");
+
+        Assert.Empty(await records.GetHbA1cTrendAsync("123", ct));
+        Assert.Empty(await records.GetBloodPressureTrendAsync("123", ct));
+    }
+
+    [Fact]
+    public async Task Trends_WithoutNumbers_AreSkipped()
+    {
+        var withoutDate = Observation("4548-4", "HbA1c", "2020-01-01", 6.0, "%");
+        withoutDate.Remove("effectiveDateTime");
+        handler.Respond("Observation",
+            Observation("4548-4", "HbA1c", "2024-05-02T09:00:00+02:00", 7.1, "%"),
+            Observation("4548-4", "HbA1c", "2023-11-20T09:00:00+01:00"),
+            withoutDate);
+
+        Assert.Equal([new TrendPoint("2024-05-02", 7.1, "%")], await records.GetHbA1cTrendAsync("123", ct));
+
+        handler.Respond("Observation",
+            BloodPressure("2024-03-03T10:00:00+01:00", Component("8480-6", 128), Component("8462-4", 84)),
+            BloodPressure("2023-03-03T10:00:00+01:00", Component("8480-6", 131)));
+
+        Assert.Equal([new BloodPressurePoint("2024-03-03", 128, 84, "mm[Hg]")], await records.GetBloodPressureTrendAsync("123", ct));
+    }
+
+    [Fact]
+    public async Task Trends_InjectedPatientId_ThrowWithoutRequest()
+    {
+        handler.Respond("Observation");
+
+        await Assert.ThrowsAsync<ArgumentException>(() => records.GetHbA1cTrendAsync("1&x=2", ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => records.GetBloodPressureTrendAsync("1&x=2", ct));
+
+        Assert.Empty(handler.Requests);
+    }
+
     // ───────────────────────────── Medikation ─────────────────────────────
 
     [Fact]

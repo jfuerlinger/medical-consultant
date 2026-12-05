@@ -167,8 +167,16 @@ Ein Patient mit Diabetes/Hypertonie lässt sich so finden:
 
 - **Patientenliste** (`/`): die ersten 20 Patienten bzw. die Namenssuche (mehrere Wörter = alle müssen passen),
   höchstens 20 Treffer, mit Name, Geschlecht, Geburtsdatum, Sterbedatum und Ort.
-- **Akte** (`/patient/{id}`): Stammdaten und die Bereiche Diagnosen, Beobachtungen (letzter Wert je Messgröße),
-  Medikation und die 20 neuesten Kontakte, aufbereitet wie die Agent-Tools.
+- **Akte** (`/patient/{id}`): Dashboard aus Karten – Stammdaten als Kopf, darunter die Verlaufsdiagramme HbA1c
+  (LOINC 4548-4) und Blutdruck systolisch/diastolisch (Panel 85354-9), danach die Bereiche Diagnosen,
+  Beobachtungen (letzter Wert je Messgröße), Medikation und die 20 neuesten Kontakte, aufbereitet wie die
+  Agent-Tools. Unter ca. 900px Breite steht alles einspaltig.
+- **Diagramme**: serverseitig gerenderte SVGs ohne JavaScript, x-Achse zeitproportional, je Diagramm höchstens die
+  200 neuesten Werte. Unter jedem Diagramm stehen die Werte als aufklappbare Tabelle („Werte als Tabelle“,
+  Textalternative).
+
+Hell oder dunkel folgt der Systemeinstellung (`prefers-color-scheme`); alle Farben sind CSS-Variablen in
+`wwwroot/app.css`, einen eigenen Umschalter gibt es nicht.
 
 Start mit dem App Host: `aspire run`, dann läuft die Ressource `fhir-web` unter <http://localhost:5280>.
 Einzeln neben einem laufenden HAPI (Default `http://localhost:8080/fhir/`, sonst `FHIR_URL` setzen):
@@ -189,9 +197,9 @@ dotnet test tests/FhirAgent.Tests/FhirAgent.Tests.csproj
 ```
 
 Die xUnit-Tests prüfen `FhirTools` (`FhirToolsTests`) und die gemeinsame Aufbereitung `FhirRecords` aus
-`src/FhirData/` (`FhirRecordsTests`: Patientensuche, Einzelpatient, ID-Prüfung, Diagnosen, Beobachtungen, Medikation,
-Kontakte, Serverfehler) gegen einen gefälschten FHIR-Server mit synthetischen Bundles; dafür müssen weder der
-FHIR-Server noch Ollama laufen.
+`src/FhirData/` (`FhirRecordsTests`: Patientensuche, Einzelpatient, ID-Prüfung, Diagnosen, Beobachtungen,
+Verläufe HbA1c/Blutdruck, Medikation, Kontakte, Serverfehler) gegen einen gefälschten FHIR-Server mit synthetischen
+Bundles; dafür müssen weder der FHIR-Server noch Ollama laufen.
 
 ## Ausblick: Übertragung auf Azure (nicht umgesetzt)
 
