@@ -163,6 +163,7 @@ public sealed class EfChatStoreTests : IDisposable
             .UseNpgsql("Host=localhost;Database=chat").Options);
 
         Assert.Contains(db.Database.GetMigrations(), m => m.EndsWith("_InitialCreate"));
+        Assert.Contains(db.Database.GetMigrations(), m => m.EndsWith("_AddAppSettings"));
         Assert.False(db.Database.HasPendingModelChanges());
     }
 
