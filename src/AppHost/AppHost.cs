@@ -7,7 +7,9 @@ var dbUser = builder.AddParameter("postgres-user", secret: true);
 var dbPassword = builder.AddParameter("postgres-password", secret: true);
 
 var postgres = builder.AddPostgres("postgres", dbUser, dbPassword)
-    .WithDataVolume("medical-consultant-pgdata");
+    .WithDataVolume("medical-consultant-pgdata")
+    // pgAdmin zum Nachsehen in den Datenbanken, Link im Dashboard bei der Ressource postgres
+    .WithPgAdmin();
 var hapiDb = postgres.AddDatabase("hapidb", databaseName: "hapi");
 // Chat-Verlauf der Web-UI, eigene Datenbank neben hapi
 var chatDb = postgres.AddDatabase("chatdb", databaseName: "chat");
