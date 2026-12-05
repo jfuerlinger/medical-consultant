@@ -63,6 +63,8 @@
     const string StoreError = "Der Chat-Verlauf ist nicht erreichbar (Datenbank). Fragen und Antworten werden gerade nicht gespeichert.";
 
     IReadOnlyList<ChatRound> rounds = [];
+    // Antworten, die der Store nicht gespeichert hat; bleiben für diese Sitzung hinter dem gespeicherten Verlauf sichtbar
+    List<ChatRound> unsaved = [];
     List<ToolCallRecord> live = [];
     string input = "";
     string? pending, error, loadedFor, announcement;
@@ -79,6 +81,7 @@
         pending = error = announcement = null;
         input = "";
         live = [];
+        unsaved = [];
         rounds = LoadRounds(PatientId) ?? [];
         loadedFor = PatientId;
     }
@@ -143,6 +146,7 @@
                 {
                     Logger.LogError(ex, "Chat-Verlauf für Patient {PatientId} nicht gespeichert", patientId);
                     error = StoreError;
+                    unsaved.Add(round);
                 }
                 // Antwort nicht verlieren: bleibt lokal sichtbar, auch wenn der Store nicht erreichbar ist
                 rounds = [.. rounds, round];
@@ -181,6 +185,7 @@
         try
         {
             Store.Clear(PatientId);
+            unsaved = [];
             rounds = [];
             error = null;
         }
@@ -191,17 +196,18 @@
         }
     }
 
-    // Verlauf aus dem Store; null, wenn er nicht erreichbar ist (Details nur im Log)
+    // Verlauf aus dem Store plus ungespeicherte Antworten; null, wenn er nicht erreichbar ist (Details nur im Log).
+    // Eine schon gesetzte Meldung (z. B. Ollama-Fehler) bleibt stehen, sie nennt den Grund für die fehlende Antwort
     IReadOnlyList<ChatRound>? LoadRounds(string patientId)
     {
         try
         {
-            return Store.GetRounds(patientId);
+            return [.. Store.GetRounds(patientId), .. unsaved];
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Chat-Verlauf für Patient {PatientId} nicht geladen", patientId);
-            error = StoreError;
+            error ??= StoreError;
             return null;
         }
     }
