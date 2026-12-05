@@ -209,7 +209,7 @@ dotnet run --project src/FhirWeb
 Für das Chat-Panel muss **Ollama laufen** und das Modell installiert sein. Das Modell kommt aus `Agent:Model` in
 `src/FhirWeb/appsettings.json` (Standard `medgemma2:e4b`), überschreibbar per Umgebungsvariable `Agent__Model`; die
 Ollama-URL aus `OLLAMA_URL` (setzt der App Host), sonst `http://localhost:11434`. Fehler zeigt das Panel auf Deutsch,
-die Akte bleibt sichtbar und der Verlauf unverändert:
+die Akte bleibt sichtbar und der Verlauf unverändert (Ausnahme: Datenbank, siehe unter der Tabelle):
 
 | Fall | Meldung |
 |---|---|
@@ -221,7 +221,9 @@ die Akte bleibt sichtbar und der Verlauf unverändert:
 | Datenbank `chat` nicht erreichbar | „Der Chat-Verlauf ist nicht erreichbar (Datenbank). Fragen und Antworten werden gerade nicht gespeichert.“ |
 
 Ist die Datenbank weg, zeigt das Panel einen leeren Verlauf, Fragen bleiben möglich (ohne Rückbezug auf den
-gespeicherten Verlauf). Neue Antworten bleiben bis zum Neuladen sichtbar, werden aber nicht gespeichert.
+gespeicherten Verlauf). Antworten, die nicht gespeichert werden konnten, bleiben bis zum Neuladen der Seite hinter dem
+gespeicherten Verlauf sichtbar, auch wenn die Datenbank zwischendurch wieder erreichbar ist. Scheitert zugleich die
+Frage selbst (z. B. Ollama nicht erreichbar), zeigt das Panel deren Meldung statt der Datenbank-Meldung.
 
 Die UI lauscht nur auf localhost, hat kein Login und schreibt nichts nach FHIR. Jede Seite trägt den Hinweis
 „Synthetische Daten – kein Medizinprodukt, keine klinischen Entscheidungen“: Sie ist ausschließlich für die

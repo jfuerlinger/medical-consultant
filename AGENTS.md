@@ -33,7 +33,8 @@ override with `--urls`) and needs a FHIR server (`FHIR_URL`, default
 http://localhost:8080/fhir/) to show data; its chat panel also needs Ollama
 (`OLLAMA_URL`, default http://localhost:11434; model `Agent:Model`, default
 `medgemma2:e4b`). Standalone it needs no database: without
-`ConnectionStrings:chatdb` the chat history stays in memory. Running the agent needs Ollama and the FHIR server (`aspire run` from the repo root, port 8080, after setting the DB
+`ConnectionStrings:chatdb` the chat history stays in memory. Running the agent
+needs Ollama and the FHIR server (`aspire run` from the repo root, port 8080, after setting the DB
 secrets `Parameters:postgres-user`/`Parameters:postgres-password` with
 `dotnet user-secrets set ... --project src/AppHost`); builds and checks need
 neither.
