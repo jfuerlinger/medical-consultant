@@ -1,5 +1,6 @@
 using FhirData;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 
 namespace FhirWeb;
 
@@ -53,8 +54,9 @@ public sealed class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbC
 }
 
 /// <summary>Verlauf in der Datenbank (Singleton): überlebt Neustarts. Ein kurzlebiger Kontext je Aufruf;
-/// das Schema entsteht beim ersten erfolgreichen Zugriff per EnsureCreated (ohne Migrations).</summary>
-public sealed class EfChatStore(IDbContextFactory<ChatDbContext> factory) : IChatStore
+/// prepareSchema läuft vor dem ersten erfolgreichen Zugriff (im Betrieb Migrate mit den Migrations aus Migrations/,
+/// die für PostgreSQL erzeugt sind; die SQLite-Tests legen das Schema per EnsureCreated an).</summary>
+public sealed class EfChatStore(IDbContextFactory<ChatDbContext> factory, Action<DatabaseFacade> prepareSchema) : IChatStore
 {
     readonly Lock schemaLock = new();
     volatile bool schemaReady;
@@ -115,7 +117,7 @@ public sealed class EfChatStore(IDbContextFactory<ChatDbContext> factory) : ICha
             {
                 if (!schemaReady)
                 {
-                    db.Database.EnsureCreated();
+                    prepareSchema(db.Database);
                     schemaReady = true;
                 }
             }

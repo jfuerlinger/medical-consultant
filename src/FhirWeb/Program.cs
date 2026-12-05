@@ -40,11 +40,13 @@ builder.Services.AddHttpClient<OllamaClient>(http =>
     http.Timeout = TimeSpan.FromMinutes(10);
 });
 builder.Services.AddSingleton(new ChatSettings(model, ollamaUrl));
-// Verlauf in der Datenbank chat (ConnectionStrings:chatdb setzt der App Host), ohne Connection String im Arbeitsspeicher
+// Verlauf in der Datenbank chat (ConnectionStrings:chatdb setzt der App Host), ohne Connection String im Arbeitsspeicher.
+// Das Schema folgt den EF-Core-Migrations (src/FhirWeb/Migrations), angewendet beim ersten Zugriff
 if (builder.Configuration.GetConnectionString("chatdb") is { Length: > 0 } chatDb)
 {
     builder.Services.AddDbContextFactory<ChatDbContext>(o => o.UseNpgsql(chatDb));
-    builder.Services.AddSingleton<IChatStore, EfChatStore>();
+    builder.Services.AddSingleton<IChatStore>(services =>
+        new EfChatStore(services.GetRequiredService<IDbContextFactory<ChatDbContext>>(), db => db.Migrate()));
 }
 else
 {
