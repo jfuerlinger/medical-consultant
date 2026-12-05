@@ -1,10 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using FhirData;
 using static FhirData.FhirFormat;
 
-namespace FhirAgent;
+namespace FhirData;
 
 /// <summary>
 /// Die Tools, die das Modell aufrufen darf. Jedes Tool fragt HAPI FHIR ab und
