@@ -3,7 +3,7 @@
 LLM tool-calling against a HAPI FHIR R4 server, synthetic Synthea data only
 (never real patient data). Details and architecture: `README.md` (German).
 
-- `src/AppHost/` – Aspire App Host: PostgreSQL + HAPI FHIR containers, Ollama
+- `src/AppHost/` – Aspire App Host: PostgreSQL (databases `hapi`, `chat`) + HAPI FHIR containers, Ollama
   (external), FhirWeb (auto start), FhirAgent (explicit start);
   `aspire.config.json` points at it
 - `src/FhirData/` – class library shared by agent and UI: FHIR client, the
@@ -14,11 +14,14 @@ LLM tool-calling against a HAPI FHIR R4 server, synthetic Synthea data only
   `ConsoleAgentLog`) and `ServiceUrls`
 - `src/FhirWeb/` – read-only Blazor web UI (static SSR + stream rendering),
   resource `fhir-web`, http://localhost:5280 only; the agent chat panel
-  (`AgentChat`, Interactive Server, history per patient in memory via
-  `IChatStore`) is the only interactive component
+  (`AgentChat`, Interactive Server, history per patient via `IChatStore`:
+  `EfChatStore` in PostgreSQL database `chat`, resource `chatdb`, EF Core
+  migrations in `src/FhirWeb/Migrations/` applied on first access;
+  `InMemoryChatStore` without a `chatdb` connection string) is the only
+  interactive component
 - `tests/FhirAgent.Tests/` – xUnit tests for `FhirTools`, `FhirRecords` (fake
-  FHIR handler), `AgentLoop` (fake Ollama handler), the chat store
-  (`InMemoryChatStore`) and `ServiceUrls`
+  FHIR handler), `AgentLoop` (fake Ollama handler), the chat stores
+  (`InMemoryChatStore`, `EfChatStore` against in-memory SQLite) and `ServiceUrls`
 - `scripts/` – PowerShell 7: generate and load test patients
 - `results/` – model comparison reports
 
@@ -30,10 +33,16 @@ UI runs standalone with `dotnet run --project src/FhirWeb` (http://localhost:528
 override with `--urls`) and needs a FHIR server (`FHIR_URL`, default
 http://localhost:8080/fhir/) to show data; its chat panel also needs Ollama
 (`OLLAMA_URL`, default http://localhost:11434; model `Agent:Model`, default
-`medgemma2:e4b`). Running the agent needs Ollama and the FHIR server (`aspire run` from the repo root, port 8080, after setting the DB
+`medgemma2:e4b`). Standalone it needs no database: without
+`ConnectionStrings:chatdb` the chat history stays in memory. Running the agent
+needs Ollama and the FHIR server (`aspire run` from the repo root, port 8080, after setting the DB
 secrets `Parameters:postgres-user`/`Parameters:postgres-password` with
 `dotnet user-secrets set ... --project src/AppHost`); builds and checks need
-neither.
+neither. A change to the chat schema (`src/FhirWeb/ChatDb.cs`) needs a new
+migration: `dotnet tool restore`, then `dotnet ef migrations add <Name>
+--project src/FhirWeb --output-dir Migrations --
+--ConnectionStrings:chatdb="Host=localhost;Database=chat"` (no connection is
+made); `EfChatStoreTests` fail while one is missing.
 
 ## Validation
 

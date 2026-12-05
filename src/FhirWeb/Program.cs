@@ -1,6 +1,7 @@
 using FhirData;
 using FhirWeb;
 using FhirWeb.Components;
+using Microsoft.EntityFrameworkCore;
 
 // Nur lesende Web-UI für die FHIR-Akte: statisches SSR mit Stream-Rendering, nur das Chat-Panel läuft interaktiv (Server).
 // Nur localhost (launchSettings), kein Login.
@@ -39,7 +40,18 @@ builder.Services.AddHttpClient<OllamaClient>(http =>
     http.Timeout = TimeSpan.FromMinutes(10);
 });
 builder.Services.AddSingleton(new ChatSettings(model, ollamaUrl));
-builder.Services.AddSingleton<IChatStore, InMemoryChatStore>();
+// Verlauf in der Datenbank chat (ConnectionStrings:chatdb setzt der App Host), ohne Connection String im Arbeitsspeicher.
+// Das Schema folgt den EF-Core-Migrations (src/FhirWeb/Migrations), angewendet beim ersten Zugriff
+if (builder.Configuration.GetConnectionString("chatdb") is { Length: > 0 } chatDb)
+{
+    builder.Services.AddDbContextFactory<ChatDbContext>(o => o.UseNpgsql(chatDb));
+    builder.Services.AddSingleton<IChatStore>(services =>
+        new EfChatStore(services.GetRequiredService<IDbContextFactory<ChatDbContext>>(), db => db.Migrate()));
+}
+else
+{
+    builder.Services.AddSingleton<IChatStore, InMemoryChatStore>();
+}
 
 var app = builder.Build();
 
