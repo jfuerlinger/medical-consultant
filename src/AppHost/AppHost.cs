@@ -1,6 +1,11 @@
 // Aspire App Host: PostgreSQL + HAPI FHIR (R4) als Container, Ollama extern auf dem Host,
 // FhirWeb automatisch, FhirAgent auf Knopfdruck im Dashboard. Start: `aspire run` im Repo-Root.
-var builder = DistributedApplication.CreateBuilder(args);
+// DashboardApplicationName: Anzeigename in Kopfzeile und Browser-Tab des Dashboards
+var builder = DistributedApplication.CreateBuilder(new DistributedApplicationOptions
+{
+    Args = args,
+    DashboardApplicationName = "Medical Consultant"
+});
 
 // DB-Zugangsdaten aus user-secrets (Parameters:postgres-user / Parameters:postgres-password)
 var dbUser = builder.AddParameter("postgres-user", secret: true);
