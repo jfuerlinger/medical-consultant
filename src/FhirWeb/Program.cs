@@ -30,28 +30,34 @@ builder.Services.AddHttpClient("fhir", http =>
     });
 builder.Services.AddScoped<FhirRecords>();
 
-// Chat-Panel: Ollama aus OLLAMA_URL (setzt der App Host), Modell aus Agent:Model; Timeout wie beim Konsolen-Agent
+// Chat-Panel: Ollama aus OLLAMA_URL (setzt der App Host); Timeout wie beim Konsolen-Agent.
+// Agent:Model ist nur der Standard, solange auf der Einstellungsseite kein Modell gespeichert ist
 var ollamaUrl = builder.Configuration["OLLAMA_URL"] is { Length: > 0 } ollamaConfigured ? ollamaConfigured : "http://localhost:11434";
-var model = builder.Configuration["Agent:Model"] is { Length: > 0 } modelConfigured ? modelConfigured : "medgemma2:e4b";
+var defaultModel = builder.Configuration["Agent:Model"] is { Length: > 0 } modelConfigured ? modelConfigured : "medgemma2:e4b";
 
 builder.Services.AddHttpClient<OllamaClient>(http =>
 {
     http.BaseAddress = new Uri(ollamaUrl);
     http.Timeout = TimeSpan.FromMinutes(10);
 });
-builder.Services.AddSingleton(new ChatSettings(model, ollamaUrl));
-// Verlauf in der Datenbank chat (ConnectionStrings:chatdb setzt der App Host), ohne Connection String im Arbeitsspeicher.
-// Das Schema folgt den EF-Core-Migrations (src/FhirWeb/Migrations), angewendet beim ersten Zugriff
+builder.Services.AddSingleton(new ChatSettings(ollamaUrl));
+// Verlauf und Modellwahl in der Datenbank chat (ConnectionStrings:chatdb setzt der App Host), ohne Connection String
+// im Arbeitsspeicher. Das Schema folgt den EF-Core-Migrations (src/FhirWeb/Migrations), angewendet beim ersten Zugriff
 if (builder.Configuration.GetConnectionString("chatdb") is { Length: > 0 } chatDb)
 {
     builder.Services.AddDbContextFactory<ChatDbContext>(o => o.UseNpgsql(chatDb));
     builder.Services.AddSingleton<IChatStore>(services =>
         new EfChatStore(services.GetRequiredService<IDbContextFactory<ChatDbContext>>(), db => db.Migrate()));
+    builder.Services.AddSingleton<ISettingsStore>(services =>
+        new EfSettingsStore(services.GetRequiredService<IDbContextFactory<ChatDbContext>>(), db => db.Migrate()));
 }
 else
 {
     builder.Services.AddSingleton<IChatStore, InMemoryChatStore>();
+    builder.Services.AddSingleton<ISettingsStore, InMemorySettingsStore>();
 }
+builder.Services.AddSingleton(services => new ModelSettings(
+    services.GetRequiredService<ISettingsStore>(), defaultModel, services.GetRequiredService<ILogger<ModelSettings>>()));
 
 var app = builder.Build();
 
@@ -60,6 +66,8 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+// Prüft das Antiforgery-Token des Formulars auf /settings (einziger schreibender Endpunkt, Schutz gegen CSRF)
+app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

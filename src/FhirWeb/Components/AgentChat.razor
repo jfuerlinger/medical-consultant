@@ -5,12 +5,13 @@
 @using System.Globalization
 @inject IChatStore Store
 @inject ChatSettings Settings
+@inject ModelSettings ModelSettings
 @inject IServiceProvider Services
 @inject ILogger<AgentChat> Logger
 
 <aside class="card chat" aria-labelledby="chat-title">
     <h2 id="chat-title">Fragen an das Modell</h2>
-    <p class="chat-model">Modell: @Settings.Model</p>
+    <p class="chat-model">Modell: @model</p>
 
     @if (rounds.Count == 0 && pending is null)
     {
@@ -42,6 +43,10 @@
     {
         <p class="state error" role="alert">@error</p>
     }
+    @if (modelError is not null)
+    {
+        <p class="state error" role="alert">@modelError</p>
+    }
 
     <div class="chat-input">
         <label for="chat-question">Frage zur Akte</label>
@@ -61,13 +66,17 @@
     static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
     static readonly AgentOptions Options = new();
     const string StoreError = "Der Chat-Verlauf ist nicht erreichbar (Datenbank). Fragen und Antworten werden gerade nicht gespeichert.";
+    string ModelError => $"Die Einstellungen sind nicht erreichbar (Datenbank). Es gilt das Standardmodell „{ModelSettings.DefaultModel}“.";
 
     IReadOnlyList<ChatRound> rounds = [];
     // Antworten, die der Store nicht gespeichert hat; bleiben für diese Sitzung hinter dem gespeicherten Verlauf sichtbar
     List<ChatRound> unsaved = [];
     List<ToolCallRecord> live = [];
     string input = "";
-    string? pending, error, loadedFor, announcement;
+    // Aktuelles Modell laut Einstellung; beim Laden und zu Beginn jeder Frage neu gelesen
+    string model = "";
+    // Meldung zur Modellwahl getrennt von error, damit Ollama- und Verlauf-Meldung daneben sichtbar bleiben
+    string? pending, error, modelError, loadedFor, announcement;
     bool busy, ready, focusInput;
     ElementReference textarea;
     CancellationTokenSource cts = new();
@@ -82,6 +91,7 @@
         input = "";
         live = [];
         unsaved = [];
+        model = ReadModel();
         rounds = LoadRounds(PatientId) ?? [];
         loadedFor = PatientId;
     }
@@ -113,6 +123,8 @@
         error = announcement = null;
         pending = question;
         live = [];
+        // Modell einmal je Frage lesen: eine Änderung auf der Einstellungsseite wirkt ab der nächsten Frage
+        var model = this.model = ReadModel();
         // Verlauf aus dem Store (geteilt zwischen Tabs), nicht der Stand beim letzten Rendern; ohne Store der lokale Stand
         rounds = LoadRounds(patientId) ?? rounds;
 
@@ -132,12 +144,12 @@
                     StateHasChanged();
                 }));
 
-            var result = await agent.RunAsync(Settings.Model, question, context, run.Token);
+            var result = await agent.RunAsync(model, question, context, run.Token);
             if (run.IsCancellationRequested) return;
 
             if (result.ErrorKind == AgentErrorKind.None && !string.IsNullOrEmpty(result.Answer))
             {
-                var round = new ChatRound(question, result.Answer, Settings.Model, DateTimeOffset.Now, result.ToolCallRecords);
+                var round = new ChatRound(question, result.Answer, model, DateTimeOffset.Now, result.ToolCallRecords);
                 try
                 {
                     Store.Append(patientId, round);
@@ -156,15 +168,15 @@
             else
             {
                 Logger.LogError("Frage an {Model} für Patient {PatientId} fehlgeschlagen ({ErrorKind}): {Error}",
-                    Settings.Model, patientId, result.ErrorKind, result.Error ?? "leere Antwort");
-                error = Message(result.ErrorKind);
+                    model, patientId, result.ErrorKind, result.Error ?? "leere Antwort");
+                error = Message(result.ErrorKind, model);
             }
         }
         catch (Exception ex)
         {
             if (run.IsCancellationRequested) return;
-            Logger.LogError(ex, "Frage an {Model} für Patient {PatientId} fehlgeschlagen", Settings.Model, patientId);
-            error = Message(AgentErrorKind.Other);
+            Logger.LogError(ex, "Frage an {Model} für Patient {PatientId} fehlgeschlagen", model, patientId);
+            error = Message(AgentErrorKind.Other, model);
         }
         finally
         {
@@ -212,10 +224,18 @@
         }
     }
 
-    string Message(AgentErrorKind kind) => kind switch
+    // Aktuelles Modell; ist die Einstellung nicht lesbar, der Standard mit eigener Meldung
+    string ReadModel()
+    {
+        var current = ModelSettings.GetCurrent();
+        modelError = current.Failed ? ModelError : null;
+        return current.Model;
+    }
+
+    string Message(AgentErrorKind kind, string model) => kind switch
     {
         AgentErrorKind.OllamaUnreachable => $"Ollama ist nicht erreichbar ({Settings.OllamaUrl}).",
-        AgentErrorKind.ModelNotFound => $"Das Modell „{Settings.Model}“ ist in Ollama nicht installiert. Installieren mit: ollama pull {Settings.Model}",
+        AgentErrorKind.ModelNotFound => $"Das Modell „{model}“ ist in Ollama nicht installiert. Installieren mit: ollama pull {model}",
         AgentErrorKind.Timeout => "Zeitüberschreitung: Das Modell hat nicht rechtzeitig geantwortet.",
         AgentErrorKind.MaxIterations => $"Keine finale Antwort nach {Options.MaxIterations} Iterationen. Bitte die Frage anders formulieren.",
         _ => "Die Frage konnte nicht beantwortet werden (Fehler bei Ollama oder dem FHIR-Server).",

@@ -3,8 +3,8 @@ using FhirData;
 
 namespace FhirWeb;
 
-/// <summary>Konfiguration des Chat-Panels: Modell (Agent:Model) und Ollama-URL (OLLAMA_URL).</summary>
-public sealed record ChatSettings(string Model, string OllamaUrl);
+/// <summary>Konfiguration des Chat-Panels: Ollama-URL (OLLAMA_URL). Das Modell kommt aus <see cref="ModelSettings"/>.</summary>
+public sealed record ChatSettings(string OllamaUrl);
 
 /// <summary>Eine erfolgreich beantwortete Frage an das Modell.</summary>
 public sealed record ChatRound(string Question, string Answer, string Model, DateTimeOffset AskedAt, IReadOnlyList<ToolCallRecord> ToolCalls);

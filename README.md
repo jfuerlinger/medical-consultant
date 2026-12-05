@@ -193,6 +193,13 @@ Ein Patient mit Diabetes/Hypertonie lässt sich so finden:
   App Host; nur erfolgreiche Antworten kommen hinein, „Verlauf löschen“ löscht ihn dauerhaft für den Patienten. Ohne
   `ConnectionStrings:chatdb` (z. B. `dotnet run --project src/FhirWeb`) liegt er im Arbeitsspeicher und ist nach
   einem Neustart leer.
+- **Einstellungen** (`/settings`, Link „Einstellungen“ in der Kopfzeile): Modell für das Chat-Panel per Dropdown aus
+  den in Ollama installierten Modellen (`GET /api/tags`, höchstens 10 s), vorausgewählt ist das aktuelle Modell.
+  Gespeichert wird nur ein Name, der exakt in der beim Speichern frisch geholten Liste steht; alles andere wird
+  abgelehnt. Formular-POST mit Antiforgery-Token, keine interaktive Komponente. Die Wahl liegt in der Tabelle
+  `app_settings` (Schlüssel `model`) der Datenbank `chat` und überlebt Neustarts; ohne `ConnectionStrings:chatdb`
+  liegt sie im Arbeitsspeicher. Sie wirkt ab der nächsten Frage, auch in schon offenen Tabs: das Chat-Panel liest das
+  Modell zu Beginn jeder Frage neu, Antwort, gespeicherte Runde und Fehlermeldung nennen das benutzte Modell.
 - **Schemaänderung**: Modell in `src/FhirWeb/ChatDb.cs` ändern, dann eine Migration erzeugen (Tool aus
   `dotnet-tools.json`; der Connection String wird dabei nur für den Provider gebraucht, nicht verbunden):
 
@@ -215,8 +222,9 @@ Einzeln neben einem laufenden HAPI (Default `http://localhost:8080/fhir/`, sonst
 dotnet run --project src/FhirWeb
 ```
 
-Für das Chat-Panel muss **Ollama laufen** und das Modell installiert sein. Das Modell kommt aus `Agent:Model` in
-`src/FhirWeb/appsettings.json` (Standard `medgemma2:e4b`), überschreibbar per Umgebungsvariable `Agent__Model`; die
+Für das Chat-Panel muss **Ollama laufen** und das Modell installiert sein. Das Modell kommt von der Seite
+Einstellungen; solange dort keins gespeichert ist, gilt der Standard aus `Agent:Model` in
+`src/FhirWeb/appsettings.json` (`medgemma2:e4b`), überschreibbar per Umgebungsvariable `Agent__Model`; die
 Ollama-URL aus `OLLAMA_URL` (setzt der App Host), sonst `http://localhost:11434`. Fehler zeigt das Panel auf Deutsch,
 die Akte bleibt sichtbar und der Verlauf unverändert (Ausnahme: Datenbank, siehe unter der Tabelle):
 
@@ -228,11 +236,25 @@ die Akte bleibt sichtbar und der Verlauf unverändert (Ausnahme: Datenbank, sieh
 | keine finale Antwort | „Keine finale Antwort nach 8 Iterationen. Bitte die Frage anders formulieren.“ |
 | sonstiger Fehler | „Die Frage konnte nicht beantwortet werden (Fehler bei Ollama oder dem FHIR-Server).“ |
 | Datenbank `chat` nicht erreichbar | „Der Chat-Verlauf ist nicht erreichbar (Datenbank). Fragen und Antworten werden gerade nicht gespeichert.“ |
+| Einstellung nicht lesbar (Datenbank; auch auf `/settings`) | „Die Einstellungen sind nicht erreichbar (Datenbank). Es gilt das Standardmodell „*Agent:Model*“.“ |
+
+Die Seite Einstellungen meldet zusätzlich (Details nur im Server-Log):
+
+| Fall | Meldung |
+|---|---|
+| Ollama nicht erreichbar oder keine Antwort in 10 s | „Ollama ist nicht erreichbar (*OLLAMA_URL*). Die Modellliste kann nicht geladen werden.“ (kein Dropdown, Speichern gesperrt) |
+| Ollama antwortet mit einem Fehler | „Ollama antwortet mit einem Fehler (*OLLAMA_URL*). Die Modellliste kann nicht geladen werden.“ |
+| keine Modelle installiert | „In Ollama ist kein Modell installiert.“ (Speichern gesperrt) |
+| eingestelltes Modell fehlt in der Liste | „Das eingestellte Modell „*Modell*“ ist in Ollama nicht installiert.“ |
+| Wert nicht in der Liste (z. B. manipuliert) | „Das Modell „*Wert*“ ist in Ollama nicht installiert. Nichts gespeichert.“ |
+| Speichern ohne Modellliste | „Nichts gespeichert: Die Modellliste von Ollama ist nicht verfügbar.“ |
+| Datenbank beim Speichern nicht erreichbar | „Die Einstellung konnte nicht gespeichert werden (Datenbank).“ |
 
 Ist die Datenbank weg, zeigt das Panel einen leeren Verlauf, Fragen bleiben möglich (ohne Rückbezug auf den
 gespeicherten Verlauf). Antworten, die nicht gespeichert werden konnten, bleiben bis zum Neuladen der Seite hinter dem
 gespeicherten Verlauf sichtbar, auch wenn die Datenbank zwischendurch wieder erreichbar ist. Scheitert zugleich die
-Frage selbst (z. B. Ollama nicht erreichbar), zeigt das Panel deren Meldung statt der Datenbank-Meldung.
+Frage selbst (z. B. Ollama nicht erreichbar), zeigt das Panel deren Meldung statt der Datenbank-Meldung. Die Meldung
+zur Einstellung steht immer zusätzlich darunter.
 
 Die UI lauscht nur auf localhost, hat kein Login und schreibt nichts nach FHIR. Jede Seite trägt den Hinweis
 „Synthetische Daten – kein Medizinprodukt, keine klinischen Entscheidungen“: Sie ist ausschließlich für die
@@ -254,7 +276,11 @@ Fehlerarten (Ollama nicht erreichbar, Modell fehlt, maximale Iterationen). `InMe
 Chat-Verlauf der Web-UI (Anhängen, getrennt je Patient, Löschen). `EfChatStoreTests` prüfen den Datenbank-Speicher
 gegen SQLite im Arbeitsspeicher (Schema ohne manuellen Schritt, erneuter Versuch nach Fehler, Reihenfolge,
 Tool-Aufrufe, Trennung je Patient, Löschen, zweite Instanz nach „Neustart“, Zeitpunkt mit Zeitzone) und dass die
-PostgreSQL-Migrations zum Modell passen (ohne Verbindung), es ist kein PostgreSQL nötig. Dafür müssen weder
+PostgreSQL-Migrations zum Modell passen und `AddAppSettings` enthalten (ohne Verbindung), es ist kein PostgreSQL nötig.
+`EfSettingsStoreTests` (SQLite) und `InMemorySettingsStoreTests` prüfen den Speicher der Modellwahl (leer, speichern,
+überschreiben, „Neustart“, erneuter Schema-Versuch), `ModelSettingsTests` das aktuelle Modell (Standard, gespeicherter
+Wert, Standard bei Datenbankfehler) und die Prüfung beim Speichern (nur exakt ein Name aus der Liste),
+`OllamaModelListTests` das Lesen der Modellliste aus `/api/tags` (Namen, leer, nicht erreichbar, Nicht-2xx). Dafür müssen weder
 der FHIR-Server noch Ollama laufen.
 
 ## Ausblick: Übertragung auf Azure (nicht umgesetzt)

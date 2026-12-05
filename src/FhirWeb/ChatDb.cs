@@ -28,11 +28,19 @@ public sealed class ToolCallEntity
     public long DurationTicks { get; set; }
 }
 
-/// <summary>Chat-Verlauf in der Datenbank chat. Providerneutral (PostgreSQL im Betrieb, SQLite in den Tests).</summary>
+/// <summary>Eine Einstellung der Web-UI als Schlüssel/Wert (Tabelle app_settings), z. B. key "model".</summary>
+public sealed class AppSettingEntity
+{
+    public string Key { get; set; } = "";
+    public string Value { get; set; } = "";
+}
+
+/// <summary>Chat-Verlauf und Einstellungen in der Datenbank chat. Providerneutral (PostgreSQL im Betrieb, SQLite in den Tests).</summary>
 public sealed class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbContext(options)
 {
     public DbSet<ChatRoundEntity> Rounds => Set<ChatRoundEntity>();
     public DbSet<ToolCallEntity> ToolCalls => Set<ToolCallEntity>();
+    public DbSet<AppSettingEntity> AppSettings => Set<AppSettingEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -49,6 +57,13 @@ public sealed class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbC
             call.ToTable("chat_tool_calls");
             call.HasKey(c => c.Id);
             call.Property(c => c.Id).ValueGeneratedOnAdd();
+        });
+        modelBuilder.Entity<AppSettingEntity>(setting =>
+        {
+            setting.ToTable("app_settings");
+            setting.HasKey(s => s.Key);
+            setting.Property(s => s.Key).HasColumnName("key");
+            setting.Property(s => s.Value).HasColumnName("value");
         });
     }
 }
@@ -103,6 +118,55 @@ public sealed class EfChatStore(IDbContextFactory<ChatDbContext> factory, Action
         var rounds = db.Rounds.Where(r => r.PatientId == patientId).Include(r => r.ToolCalls).ToList();
         if (rounds.Count == 0) return;
         db.Rounds.RemoveRange(rounds);
+        db.SaveChanges();
+    }
+
+    ChatDbContext Open()
+    {
+        var db = factory.CreateDbContext();
+        if (schemaReady) return db;
+        try
+        {
+            // Erst nach Erfolg merken; scheitert es, versucht es der nächste Zugriff erneut
+            lock (schemaLock)
+            {
+                if (!schemaReady)
+                {
+                    prepareSchema(db.Database);
+                    schemaReady = true;
+                }
+            }
+            return db;
+        }
+        catch
+        {
+            db.Dispose();
+            throw;
+        }
+    }
+}
+
+/// <summary>Einstellungen in der Datenbank (Singleton): überleben Neustarts. Ein kurzlebiger Kontext je Aufruf;
+/// prepareSchema läuft wie bei <see cref="EfChatStore"/> vor dem ersten erfolgreichen Zugriff.</summary>
+public sealed class EfSettingsStore(IDbContextFactory<ChatDbContext> factory, Action<DatabaseFacade> prepareSchema) : ISettingsStore
+{
+    const string ModelKey = "model";
+
+    readonly Lock schemaLock = new();
+    volatile bool schemaReady;
+
+    public string? GetModel()
+    {
+        using var db = Open();
+        return db.AppSettings.AsNoTracking().Where(s => s.Key == ModelKey).Select(s => s.Value).SingleOrDefault();
+    }
+
+    public void SetModel(string model)
+    {
+        using var db = Open();
+        var setting = db.AppSettings.Find(ModelKey);
+        if (setting is null) db.AppSettings.Add(new AppSettingEntity { Key = ModelKey, Value = model });
+        else setting.Value = model;
         db.SaveChanges();
     }
 
