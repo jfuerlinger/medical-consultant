@@ -19,7 +19,8 @@ public sealed class EfChatStoreTests : IDisposable
 
     public void Dispose() => connection.Dispose();
 
-    EfChatStore NewStore() => new(new SqliteFactory(connection));
+    // Die Migrations sind für PostgreSQL erzeugt; unter SQLite entsteht dasselbe Modell per EnsureCreated
+    EfChatStore NewStore() => new(new SqliteFactory(connection), db => db.EnsureCreated());
 
     sealed class SqliteFactory(SqliteConnection connection) : IDbContextFactory<ChatDbContext>
     {
@@ -32,13 +33,13 @@ public sealed class EfChatStoreTests : IDisposable
             [new ToolCallRecord("get_conditions", """{"patient_id":"123"}""", "{}", TimeSpan.FromMilliseconds(400))]);
 
     [Fact]
-    public void GetRounds_EmptyDatabase_CreatesSchemaAndIsEmpty()
+    public void GetRounds_EmptyDatabase_PreparesSchemaAndIsEmpty()
     {
         Assert.Empty(store.GetRounds("123"));
     }
 
     [Fact]
-    public void Append_OnEmptyDatabase_CreatesSchema()
+    public void Append_OnEmptyDatabase_PreparesSchema()
     {
         store.Append("123", Round("Frage 1"));
 
@@ -134,6 +135,35 @@ public sealed class EfChatStoreTests : IDisposable
 
         Assert.Equal(askedAt.UtcDateTime, loaded.UtcDateTime);
         Assert.Equal(TimeSpan.Zero, loaded.Offset);
+    }
+
+    [Fact]
+    public void PrepareSchema_RunsOnceAfterSuccess_RetriesAfterFailure()
+    {
+        var calls = 0;
+        var flaky = new EfChatStore(new SqliteFactory(connection), db =>
+        {
+            if (++calls == 1) throw new InvalidOperationException("Datenbank weg");
+            db.EnsureCreated();
+        });
+
+        Assert.Throws<InvalidOperationException>(() => flaky.GetRounds("123"));
+        flaky.Append("123", Round("Frage 1"));
+        flaky.GetRounds("123");
+        flaky.Clear("123");
+
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public void Migrations_MatchModel_ForPostgreSql()
+    {
+        // Ohne Verbindung: prüft nur, dass jede Modelländerung eine Migration hat (dotnet ef migrations add)
+        using var db = new ChatDbContext(new DbContextOptionsBuilder<ChatDbContext>()
+            .UseNpgsql("Host=localhost;Database=chat").Options);
+
+        Assert.Contains(db.Database.GetMigrations(), m => m.EndsWith("_InitialCreate"));
+        Assert.False(db.Database.HasPendingModelChanges());
     }
 
     [Fact]
