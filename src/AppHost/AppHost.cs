@@ -36,9 +36,12 @@ builder.AddDotnetProject("fhir-agent", "../FhirAgent/FhirAgent.csproj")
     .WithEnvironment("OLLAMA_URL", ollama)
     .WithArgs("--question", agentQuestion);
 
-// Nur lesende Web-UI (http://localhost:5280 laut launchSettings), startet, sobald HAPI healthy ist
+// Nur lesende Web-UI (http://localhost:5280 laut launchSettings), startet, sobald HAPI healthy ist.
+// Kein WaitFor(ollama): fehlt Ollama, meldet das Chat-Panel den Fehler
 builder.AddDotnetProject("fhir-web", "../FhirWeb/FhirWeb.csproj")
+    .WithReference(ollama)
     .WaitFor(hapi)
-    .WithEnvironment("FHIR_URL", ReferenceExpression.Create($"{hapi.GetEndpoint("http")}/fhir/"));
+    .WithEnvironment("FHIR_URL", ReferenceExpression.Create($"{hapi.GetEndpoint("http")}/fhir/"))
+    .WithEnvironment("OLLAMA_URL", ollama);
 
 builder.Build().Run();
