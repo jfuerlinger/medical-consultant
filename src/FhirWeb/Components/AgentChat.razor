@@ -37,7 +37,7 @@
         </ol>
     }
 
-    <p class="chat-status" role="status">@(busy ? "Modell arbeitet …" : null)</p>
+    <p class="chat-status" role="status">@(busy ? "Modell arbeitet …" : null)<span class="visually-hidden">@announcement</span></p>
     @if (error is not null)
     {
         <p class="state error" role="alert">@error</p>
@@ -46,7 +46,7 @@
     <div class="chat-input">
         <label for="chat-question">Frage zur Akte</label>
         <textarea id="chat-question" rows="3" maxlength="2000" disabled="@(busy || !ready)"
-                  @bind="input" @bind:event="oninput"></textarea>
+                  @ref="textarea" @bind="input" @bind:event="oninput"></textarea>
         <div class="chat-actions">
             <button type="button" disabled="@(busy || !ready)" @onclick="AskAsync">Fragen</button>
             <button type="button" class="secondary" disabled="@(busy || !ready)" @onclick="ClearHistory">Verlauf löschen</button>
@@ -64,8 +64,9 @@
     IReadOnlyList<ChatRound> rounds = [];
     List<ToolCallRecord> live = [];
     string input = "";
-    string? pending, error, loadedFor;
-    bool busy, ready;
+    string? pending, error, loadedFor, announcement;
+    bool busy, ready, focusInput;
+    ElementReference textarea;
     CancellationTokenSource cts = new();
 
     protected override void OnParametersSet()
@@ -74,18 +75,27 @@
         if (PatientId == loadedFor) return;
         Cancel();
         busy = false;
-        pending = error = null;
+        pending = error = announcement = null;
+        input = "";
         live = [];
         rounds = Store.GetRounds(PatientId);
         loadedFor = PatientId;
     }
 
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // Eingaben erst freigeben, wenn die Verbindung steht (vorher läuft nur das Prerendering)
-        if (!firstRender) return;
-        ready = true;
-        StateHasChanged();
+        if (firstRender)
+        {
+            ready = true;
+            StateHasChanged();
+        }
+        else if (focusInput)
+        {
+            // Nach einer Frage war das Textfeld gesperrt; Fokus zurück, damit die Tastatur dort weitermacht
+            focusInput = false;
+            await textarea.FocusAsync();
+        }
     }
 
     async Task AskAsync()
@@ -96,9 +106,11 @@
         var patientId = PatientId;
         var run = cts;
         busy = true;
-        error = null;
+        error = announcement = null;
         pending = question;
         live = [];
+        // Verlauf aus dem Store (geteilt zwischen Tabs), nicht der Stand beim letzten Rendern
+        rounds = Store.GetRounds(patientId);
 
         try
         {
@@ -123,6 +135,7 @@
             {
                 Store.Append(patientId, new ChatRound(question, result.Answer, Settings.Model, DateTimeOffset.Now, result.ToolCallRecords));
                 input = "";
+                announcement = "Antwort erhalten.";
             }
             else
             {
@@ -145,6 +158,7 @@
                 pending = null;
                 live = [];
                 rounds = Store.GetRounds(patientId);
+                focusInput = true;
             }
         }
     }

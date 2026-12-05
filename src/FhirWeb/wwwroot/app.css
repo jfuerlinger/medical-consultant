@@ -193,11 +193,9 @@ main {
     }
 }
 
-/* Neben dem Panel reicht die Breite bis 1200px nur für eine Kartenspalte */
-@media (max-width: 1200px) {
-    .patient-layout .dashboard {
-        grid-template-columns: minmax(0, 1fr);
-    }
+/* Neben dem Panel reicht die Breite (main max. 1200px) nur für eine Kartenspalte */
+.patient-layout .dashboard {
+    grid-template-columns: minmax(0, 1fr);
 }
 
 @media (max-width: 480px) {
@@ -536,4 +534,74 @@ td.date {
 .chat-actions button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+/* Eigene Anzeige bei Verbindungsabbruch des Chat-Panels; Blazor setzt die Klassen components-reconnect-* */
+#components-reconnect-modal {
+    display: none;
+    position: fixed;
+    bottom: 1rem;
+    left: 50%;
+    z-index: 20;
+    width: min(28rem, calc(100% - 2rem));
+    padding: 0.75rem 1rem;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    box-shadow: 0 2px 8px var(--shadow);
+    transform: translateX(-50%);
+}
+
+#components-reconnect-modal p {
+    margin: 0;
+}
+
+#components-reconnect-modal button {
+    margin-top: 0.5rem;
+    padding: 0.35rem 0.9rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--button-text);
+    background: var(--button-bg);
+    border: 1px solid var(--button-bg);
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+#components-reconnect-modal.components-reconnect-show,
+#components-reconnect-modal.components-reconnect-retrying,
+#components-reconnect-modal.components-reconnect-failed,
+#components-reconnect-modal.components-reconnect-rejected,
+#components-reconnect-modal.components-reconnect-paused,
+#components-reconnect-modal.components-reconnect-resume-failed {
+    display: block;
+}
+
+.reconnect-lost {
+    display: none;
+}
+
+.components-reconnect-failed .reconnect-retrying,
+.components-reconnect-rejected .reconnect-retrying,
+.components-reconnect-paused .reconnect-retrying,
+.components-reconnect-resume-failed .reconnect-retrying {
+    display: none;
+}
+
+.components-reconnect-failed .reconnect-lost,
+.components-reconnect-rejected .reconnect-lost,
+.components-reconnect-paused .reconnect-lost,
+.components-reconnect-resume-failed .reconnect-lost {
+    display: block;
+}
+
+/* Nur für Screenreader */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
