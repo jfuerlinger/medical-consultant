@@ -41,14 +41,16 @@ Konsole, sondern meldet seine Schritte über `IAgentLog` (die Konsole bildet das
 Der **Aspire App Host** (`src/AppHost/`) orchestriert die lokale Infrastruktur:
 
 - **PostgreSQL** mit dem Standard-Image der Aspire-Integration und dem benannten Volume `medical-consultant-pgdata`
-  (Datenbank `hapi`). Benutzer und Passwort sind Secret-Parameter aus den user-secrets.
+  (Datenbanken `hapi` für HAPI und `chat`, Ressource `chatdb`, für den Chat-Verlauf der Web-UI). Benutzer und
+  Passwort sind Secret-Parameter aus den user-secrets.
 - **HAPI FHIR** (R4) als Container auf Port 8080; startet erst, wenn die Datenbank bereit ist, und gilt als healthy,
   sobald `/fhir/metadata` antwortet.
 - **Ollama** als externer Dienst auf dem Host (`http://localhost:11434`), bewusst kein Container: Container unter
   macOS haben keinen Metal-Zugriff, die Modelle würden nur auf der CPU laufen.
 - **FhirAgent** als Ressource `fhir-agent`, die nicht automatisch startet, sondern auf Knopfdruck im Dashboard.
-- **FhirWeb** als Ressource `fhir-web` (Web-UI, siehe unten), startet automatisch, sobald HAPI healthy ist, und
-  bekommt wie `fhir-agent` die Ollama-URL (`OLLAMA_URL`) für das Chat-Panel.
+- **FhirWeb** als Ressource `fhir-web` (Web-UI, siehe unten), startet automatisch, sobald HAPI healthy und die
+  Datenbank `chat` bereit ist, und bekommt wie `fhir-agent` die Ollama-URL (`OLLAMA_URL`) für das Chat-Panel sowie
+  den Connection String `ConnectionStrings__chatdb`.
 
 **Agent-Loop:** Frage + Tool-Schemas an Ollama → Modell liefert `tool_calls` → `FhirTools` führt FHIR-Suchen aus,
 kürzt die Bundles auf kompaktes JSON (nur relevante Felder, Duplikate zusammengefasst) → Ergebnis als
@@ -185,8 +187,12 @@ Ein Patient mit Diabetes/Hypertonie lässt sich so finden:
   10 Runden, ohne Tool-Ergebnisse). Unter jeder Antwort stehen die Tool-Aufrufe mit Name, Argumenten und Dauer, das
   Ergebnis ist aufklappbar („Ergebnis“); während eine Frage läuft, erscheinen sie live und die Eingabe ist gesperrt
   („Modell arbeitet …“). Antworten erscheinen als reiner Text, ohne Markdown.
-- **Verlauf**: je Patient im Arbeitsspeicher der Web-App, geteilt zwischen Tabs, bleibt beim Neuladen erhalten und ist
-  nach einem Neustart leer. Nur erfolgreiche Antworten kommen hinein; „Verlauf löschen“ leert ihn für den Patienten.
+- **Verlauf**: je Patient in der PostgreSQL-Datenbank `chat` (EF Core, `EfChatStore`): Frage, Antwort, Modell,
+  Zeitpunkt und Tool-Aufrufe in Reihenfolge. Das Schema legt die Web-App beim ersten Zugriff selbst an
+  (`EnsureCreated`, keine Migrations). Der Verlauf ist zwischen Tabs geteilt und überlebt Neustarts von Web-App und
+  App Host; nur erfolgreiche Antworten kommen hinein, „Verlauf löschen“ löscht ihn dauerhaft für den Patienten. Ohne
+  `ConnectionStrings:chatdb` (z. B. `dotnet run --project src/FhirWeb`) liegt er im Arbeitsspeicher und ist nach
+  einem Neustart leer.
 - **Verbindungsabbruch** (z. B. Neustart der Web-App): ein deutscher Hinweis unten auf der Seite, nach erfolglosen
   Verbindungsversuchen mit Knopf „Neu laden“.
 
@@ -212,6 +218,10 @@ die Akte bleibt sichtbar und der Verlauf unverändert:
 | Zeitüberschreitung (10 min) | „Zeitüberschreitung: Das Modell hat nicht rechtzeitig geantwortet.“ |
 | keine finale Antwort | „Keine finale Antwort nach 8 Iterationen. Bitte die Frage anders formulieren.“ |
 | sonstiger Fehler | „Die Frage konnte nicht beantwortet werden (Fehler bei Ollama oder dem FHIR-Server).“ |
+| Datenbank `chat` nicht erreichbar | „Der Chat-Verlauf ist nicht erreichbar (Datenbank). Fragen und Antworten werden gerade nicht gespeichert.“ |
+
+Ist die Datenbank weg, zeigt das Panel einen leeren Verlauf, Fragen bleiben möglich (ohne Rückbezug auf den
+gespeicherten Verlauf). Neue Antworten bleiben bis zum Neuladen sichtbar, werden aber nicht gespeichert.
 
 Die UI lauscht nur auf localhost, hat kein Login und schreibt nichts nach FHIR. Jede Seite trägt den Hinweis
 „Synthetische Daten – kein Medizinprodukt, keine klinischen Entscheidungen“: Sie ist ausschließlich für die
@@ -230,8 +240,10 @@ Verläufe HbA1c/Blutdruck, Medikation, Kontakte, Serverfehler) gegen einen gefä
 Bundles. `AgentLoopTests` prüfen den Agent-Loop gegen ein gefälschtes Ollama (`FakeOllamaHandler`): Antwort mit und
 ohne Tool-Aufruf, erfasste Tool-Aufrufe, Verlauf (höchstens 10 Runden), Patientenbezug im System-Prompt und die
 Fehlerarten (Ollama nicht erreichbar, Modell fehlt, maximale Iterationen). `InMemoryChatStoreTests` prüfen den
-Chat-Verlauf der Web-UI (Anhängen, getrennt je Patient, Löschen). Dafür müssen weder der FHIR-Server noch Ollama
-laufen.
+Chat-Verlauf der Web-UI (Anhängen, getrennt je Patient, Löschen). `EfChatStoreTests` prüfen den Datenbank-Speicher
+gegen SQLite im Arbeitsspeicher (Schema ohne manuellen Schritt, Reihenfolge, Tool-Aufrufe, Trennung je Patient,
+Löschen, zweite Instanz nach „Neustart“, Zeitpunkt mit Zeitzone), es ist kein PostgreSQL nötig. Dafür müssen weder
+der FHIR-Server noch Ollama laufen.
 
 ## Ausblick: Übertragung auf Azure (nicht umgesetzt)
 
