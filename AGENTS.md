@@ -6,13 +6,19 @@ LLM tool-calling against a HAPI FHIR R4 server, synthetic Synthea data only
 - `src/AppHost/` – Aspire App Host: PostgreSQL + HAPI FHIR containers, Ollama
   (external), FhirWeb (auto start), FhirAgent (explicit start);
   `aspire.config.json` points at it
-- `src/FhirData/` – class library shared by agent and UI: FHIR client and the
-  record preparation (`FhirRecords`, `FhirFormat`, patient-ID validation)
-- `src/FhirAgent/` – .NET 11 console app (agent loop, FHIR tools, Ollama client)
+- `src/FhirData/` – class library shared by agent and UI: FHIR client, the
+  record preparation (`FhirRecords`, `FhirFormat`, patient-ID validation) and
+  the agent: `AgentLoop` (history, patient context, tool-call records, logging
+  via `IAgentLog`), `FhirTools`, `OllamaClient`
+- `src/FhirAgent/` – .NET 11 console app only: CLI, console logging (`Log`,
+  `ConsoleAgentLog`) and `ServiceUrls`
 - `src/FhirWeb/` – read-only Blazor web UI (static SSR + stream rendering),
-  resource `fhir-web`, http://localhost:5280 only
+  resource `fhir-web`, http://localhost:5280 only; the agent chat panel
+  (`AgentChat`, Interactive Server, history per patient in memory via
+  `IChatStore`) is the only interactive component
 - `tests/FhirAgent.Tests/` – xUnit tests for `FhirTools`, `FhirRecords` (fake
-  FHIR handler) and `ServiceUrls`
+  FHIR handler), `AgentLoop` (fake Ollama handler), the chat store
+  (`InMemoryChatStore`) and `ServiceUrls`
 - `scripts/` – PowerShell 7: generate and load test patients
 - `results/` – model comparison reports
 
@@ -22,8 +28,9 @@ A fresh checkout needs no env files. Requires the .NET 11 SDK, PowerShell 7,
 Podman and the Aspire CLI 17.x; `dotnet build` restores dependencies. The web
 UI runs standalone with `dotnet run --project src/FhirWeb` (http://localhost:5280,
 override with `--urls`) and needs a FHIR server (`FHIR_URL`, default
-http://localhost:8080/fhir/) to show data. Running the agent needs Ollama and the
-FHIR server (`aspire run` from the repo root, port 8080, after setting the DB
+http://localhost:8080/fhir/) to show data; its chat panel also needs Ollama
+(`OLLAMA_URL`, default http://localhost:11434; model `Agent:Model`, default
+`medgemma2:e4b`). Running the agent needs Ollama and the FHIR server (`aspire run` from the repo root, port 8080, after setting the DB
 secrets `Parameters:postgres-user`/`Parameters:postgres-password` with
 `dotnet user-secrets set ... --project src/AppHost`); builds and checks need
 neither.
