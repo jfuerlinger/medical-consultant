@@ -175,7 +175,7 @@ Ein Patient mit Diabetes/Hypertonie lässt sich so finden:
 - **Akte** (`/patient/{id}`): Dashboard aus Karten – Stammdaten als Kopf, darunter die Verlaufsdiagramme HbA1c
   (LOINC 4548-4) und Blutdruck systolisch/diastolisch (Panel 85354-9), danach die Bereiche Diagnosen,
   Beobachtungen (letzter Wert je Messgröße), Medikation und die 20 neuesten Kontakte, aufbereitet wie die
-  Agent-Tools. Unter ca. 900px Breite steht alles einspaltig.
+  Agent-Tools. Die Karten stehen einspaltig neben dem Chat-Panel, unter ca. 900px steht das Panel unter der Akte.
 - **Diagramme**: serverseitig gerenderte SVGs ohne JavaScript, x-Achse zeitproportional, je Diagramm höchstens die
   200 neuesten Werte. Unter jedem Diagramm stehen die Werte als aufklappbare Tabelle („Werte als Tabelle“,
   Textalternative).
@@ -187,6 +187,8 @@ Ein Patient mit Diabetes/Hypertonie lässt sich so finden:
   („Modell arbeitet …“). Antworten erscheinen als reiner Text, ohne Markdown.
 - **Verlauf**: je Patient im Arbeitsspeicher der Web-App, geteilt zwischen Tabs, bleibt beim Neuladen erhalten und ist
   nach einem Neustart leer. Nur erfolgreiche Antworten kommen hinein; „Verlauf löschen“ leert ihn für den Patienten.
+- **Verbindungsabbruch** (z. B. Neustart der Web-App): ein deutscher Hinweis unten auf der Seite, nach erfolglosen
+  Verbindungsversuchen mit Knopf „Neu laden“.
 
 Hell oder dunkel folgt der Systemeinstellung (`prefers-color-scheme`); alle Farben sind CSS-Variablen in
 `wwwroot/app.css`, einen eigenen Umschalter gibt es nicht.
