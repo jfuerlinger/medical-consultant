@@ -18,10 +18,16 @@ LLM tool-calling against a HAPI FHIR R4 server, synthetic Synthea data only
   `EfChatStore` in PostgreSQL database `chat`, resource `chatdb`, EF Core
   migrations in `src/FhirWeb/Migrations/` applied on first access;
   `InMemoryChatStore` without a `chatdb` connection string) is the only
-  interactive component
+  interactive component; the settings page `/settings` (static SSR form POST)
+  picks the chat model from Ollama `/api/tags` and stores it via
+  `ModelSettings`/`ISettingsStore` in table `app_settings` of `chatdb` (in
+  memory without a connection string); `Agent:Model` is only the default
 - `tests/FhirAgent.Tests/` – xUnit tests for `FhirTools`, `FhirRecords` (fake
   FHIR handler), `AgentLoop` (fake Ollama handler), the chat stores
-  (`InMemoryChatStore`, `EfChatStore` against in-memory SQLite) and `ServiceUrls`
+  (`InMemoryChatStore`, `EfChatStore` against in-memory SQLite), the settings
+  stores (`InMemorySettingsStore`, `EfSettingsStore`), `ModelSettings` (default,
+  validation on save), the Ollama model list (`OllamaModelListTests`) and
+  `ServiceUrls`
 - `scripts/` – PowerShell 7: generate and load test patients
 - `results/` – model comparison reports
 
@@ -32,8 +38,8 @@ Podman and the Aspire CLI 17.x; `dotnet build` restores dependencies. The web
 UI runs standalone with `dotnet run --project src/FhirWeb` (http://localhost:5280,
 override with `--urls`) and needs a FHIR server (`FHIR_URL`, default
 http://localhost:8080/fhir/) to show data; its chat panel also needs Ollama
-(`OLLAMA_URL`, default http://localhost:11434; model `Agent:Model`, default
-`medgemma2:e4b`). Standalone it needs no database: without
+(`OLLAMA_URL`, default http://localhost:11434; model from the settings page,
+default `Agent:Model`, fallback `medgemma2:e4b`). Standalone it needs no database: without
 `ConnectionStrings:chatdb` the chat history stays in memory. Running the agent
 needs Ollama and the FHIR server (`aspire run` from the repo root, port 8080, after setting the DB
 secrets `Parameters:postgres-user`/`Parameters:postgres-password` with
