@@ -18,8 +18,6 @@ public interface IAgentLog
 /// <summary>Standard: verwirft alle Ereignisse.</summary>
 public sealed class NullAgentLog : IAgentLog
 {
-    public static readonly NullAgentLog Instance = new();
-
     public void Header(string text) { }
     public void Llm(string text) { }
     public void Thinking(string text) { }

@@ -42,7 +42,7 @@ public sealed class AgentLoop(OllamaClient ollama, FhirTools tools, AgentOptions
     /// <summary>Höchstens so viele frühere Runden gehen ans Modell, ältere fallen weg.</summary>
     public const int MaxHistoryTurns = 10;
 
-    readonly IAgentLog log = log ?? NullAgentLog.Instance;
+    readonly IAgentLog log = log ?? new NullAgentLog();
 
     static string SystemPrompt(string? patientId, string? patientName)
     {
