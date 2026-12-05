@@ -15,9 +15,10 @@ LLM tool-calling against a HAPI FHIR R4 server, synthetic Synthea data only
 - `src/FhirWeb/` – read-only Blazor web UI (static SSR + stream rendering),
   resource `fhir-web`, http://localhost:5280 only; the agent chat panel
   (`AgentChat`, Interactive Server, history per patient via `IChatStore`:
-  `EfChatStore` in PostgreSQL database `chat`, resource `chatdb`, EF Core with
-  `EnsureCreated`; `InMemoryChatStore` without a `chatdb` connection string) is
-  the only interactive component
+  `EfChatStore` in PostgreSQL database `chat`, resource `chatdb`, EF Core
+  migrations in `src/FhirWeb/Migrations/` applied on first access;
+  `InMemoryChatStore` without a `chatdb` connection string) is the only
+  interactive component
 - `tests/FhirAgent.Tests/` – xUnit tests for `FhirTools`, `FhirRecords` (fake
   FHIR handler), `AgentLoop` (fake Ollama handler), the chat stores
   (`InMemoryChatStore`, `EfChatStore` against in-memory SQLite) and `ServiceUrls`
@@ -37,7 +38,11 @@ http://localhost:8080/fhir/) to show data; its chat panel also needs Ollama
 needs Ollama and the FHIR server (`aspire run` from the repo root, port 8080, after setting the DB
 secrets `Parameters:postgres-user`/`Parameters:postgres-password` with
 `dotnet user-secrets set ... --project src/AppHost`); builds and checks need
-neither.
+neither. A change to the chat schema (`src/FhirWeb/ChatDb.cs`) needs a new
+migration: `dotnet tool restore`, then `dotnet ef migrations add <Name>
+--project src/FhirWeb --output-dir Migrations --
+--ConnectionStrings:chatdb="Host=localhost;Database=chat"` (no connection is
+made); `EfChatStoreTests` fail while one is missing.
 
 ## Validation
 

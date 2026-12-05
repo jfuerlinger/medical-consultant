@@ -188,11 +188,20 @@ Ein Patient mit Diabetes/Hypertonie lässt sich so finden:
   Ergebnis ist aufklappbar („Ergebnis“); während eine Frage läuft, erscheinen sie live und die Eingabe ist gesperrt
   („Modell arbeitet …“). Antworten erscheinen als reiner Text, ohne Markdown.
 - **Verlauf**: je Patient in der PostgreSQL-Datenbank `chat` (EF Core, `EfChatStore`): Frage, Antwort, Modell,
-  Zeitpunkt und Tool-Aufrufe in Reihenfolge. Das Schema legt die Web-App beim ersten Zugriff selbst an
-  (`EnsureCreated`, keine Migrations). Der Verlauf ist zwischen Tabs geteilt und überlebt Neustarts von Web-App und
+  Zeitpunkt und Tool-Aufrufe in Reihenfolge. Das Schema folgt den EF-Core-Migrations in `src/FhirWeb/Migrations/`;
+  die Web-App wendet fehlende Migrations beim ersten Zugriff selbst an (`Migrate`). Der Verlauf ist zwischen Tabs geteilt und überlebt Neustarts von Web-App und
   App Host; nur erfolgreiche Antworten kommen hinein, „Verlauf löschen“ löscht ihn dauerhaft für den Patienten. Ohne
   `ConnectionStrings:chatdb` (z. B. `dotnet run --project src/FhirWeb`) liegt er im Arbeitsspeicher und ist nach
   einem Neustart leer.
+- **Schemaänderung**: Modell in `src/FhirWeb/ChatDb.cs` ändern, dann eine Migration erzeugen (Tool aus
+  `dotnet-tools.json`; der Connection String wird dabei nur für den Provider gebraucht, nicht verbunden):
+
+  ```powershell
+  dotnet tool restore
+  dotnet ef migrations add <Name> --project src/FhirWeb --output-dir Migrations -- --ConnectionStrings:chatdb="Host=localhost;Database=chat"
+  ```
+
+  `EfChatStoreTests` schlagen fehl, solange das Modell eine Änderung ohne Migration enthält.
 - **Verbindungsabbruch** (z. B. Neustart der Web-App): ein deutscher Hinweis unten auf der Seite, nach erfolglosen
   Verbindungsversuchen mit Knopf „Neu laden“.
 
@@ -243,8 +252,9 @@ Bundles. `AgentLoopTests` prüfen den Agent-Loop gegen ein gefälschtes Ollama (
 ohne Tool-Aufruf, erfasste Tool-Aufrufe, Verlauf (höchstens 10 Runden), Patientenbezug im System-Prompt und die
 Fehlerarten (Ollama nicht erreichbar, Modell fehlt, maximale Iterationen). `InMemoryChatStoreTests` prüfen den
 Chat-Verlauf der Web-UI (Anhängen, getrennt je Patient, Löschen). `EfChatStoreTests` prüfen den Datenbank-Speicher
-gegen SQLite im Arbeitsspeicher (Schema ohne manuellen Schritt, Reihenfolge, Tool-Aufrufe, Trennung je Patient,
-Löschen, zweite Instanz nach „Neustart“, Zeitpunkt mit Zeitzone), es ist kein PostgreSQL nötig. Dafür müssen weder
+gegen SQLite im Arbeitsspeicher (Schema ohne manuellen Schritt, erneuter Versuch nach Fehler, Reihenfolge,
+Tool-Aufrufe, Trennung je Patient, Löschen, zweite Instanz nach „Neustart“, Zeitpunkt mit Zeitzone) und dass die
+PostgreSQL-Migrations zum Modell passen (ohne Verbindung), es ist kein PostgreSQL nötig. Dafür müssen weder
 der FHIR-Server noch Ollama laufen.
 
 ## Ausblick: Übertragung auf Azure (nicht umgesetzt)
