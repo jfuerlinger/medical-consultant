@@ -3,15 +3,17 @@
 
 <PageTitle>Fehler</PageTitle>
 
-<h1>Fehler</h1>
-<p class="state error">Bei der Verarbeitung der Anfrage ist ein Fehler aufgetreten.</p>
+<section class="card">
+    <h1>Fehler</h1>
+    <p class="state error">Bei der Verarbeitung der Anfrage ist ein Fehler aufgetreten.</p>
 
-@if (ShowRequestId)
-{
-    <p>
-        <strong>Request-ID:</strong> <code>@RequestId</code>
-    </p>
-}
+    @if (ShowRequestId)
+    {
+        <p>
+            <strong>Request-ID:</strong> <code>@RequestId</code>
+        </p>
+    }
+</section>
 
 @code{
     [CascadingParameter]

@@ -170,18 +170,42 @@ Ein Patient mit Diabetes/Hypertonie lässt sich so finden:
 ## Web-UI
 
 `src/FhirWeb/` ist eine Blazor-Web-App (statisches Server-Rendering, kein JavaScript-Framework), die die FHIR-Daten
-**nur lesend** anzeigt; nur das Chat-Panel der Akte läuft interaktiv (Interactive Server):
+**nur lesend** anzeigt; nur das Chat-Panel der Akte läuft interaktiv (Interactive Server). Verbindliche Vorlage für
+Aussehen und Anordnung ist der freigegebene Entwurf in `docs/design/` (Mockups `akte.html`, `akte-dunkel.html`,
+`patienten.html`):
+
+- **Rahmen** (alle Seiten): oben der klebende Hinweisbalken, darunter die indigo Kopfleiste „Medical Consultant“
+  (Links „Patienten“ und „Einstellungen“), links eine schmale Navigation (aktiver Eintrag als helle Pille; in der Akte
+  „Patientenakte“ und „Patientenliste“, sonst ohne „Patientenakte“), Inhalte als Karten (Radius 18px, Abstand 20px).
+  Schrift ist Outfit, selbst gehostet unter `wwwroot/fonts/` mit Lizenz `OFL.txt` (SIL Open Font License); die App
+  lädt nichts von fremden Servern, Icons sind Inline-SVG. Unter ca. 900px steht alles untereinander: die Navigation
+  als Zeile, der Chat unter der Akte; bei 360px Breite scrollt keine Seite waagrecht, Tabellen scrollen in ihrer Karte.
 
 - **Patientenliste** (`/`): die ersten 20 Patienten bzw. die Namenssuche (mehrere Wörter = alle müssen passen),
-  höchstens 20 Treffer, mit Name, Geschlecht, Geburtsdatum, Sterbedatum und Ort.
-- **Akte** (`/patient/{id}`): Dashboard aus Karten – Stammdaten als Kopf, darunter die Verlaufsdiagramme HbA1c
-  (LOINC 4548-4) und Blutdruck systolisch/diastolisch (Panel 85354-9), danach die Bereiche Diagnosen,
-  Beobachtungen (letzter Wert je Messgröße), Medikation und die 20 neuesten Kontakte, aufbereitet wie die
-  Agent-Tools. Die Karten stehen einspaltig neben dem Chat-Panel, unter ca. 900px steht das Panel unter der Akte.
-- **Diagramme**: serverseitig gerenderte SVGs ohne JavaScript, x-Achse zeitproportional, je Diagramm höchstens die
+  höchstens 20 Treffer, mit Name (mit Initialen-Badge), Geschlecht, Geburtsdatum, Sterbedatum und Ort.
+- **Akte** (`/patient/{id}`): drei Spalten (Navigation, Akte, Chat). Oben eine Tab-Leiste mit Ankern auf die
+  Abschnitte (Übersicht, Diagnosen, Medikation, Beobachtungen, Kontakte) und rechts davon die Stammdaten (Name,
+  Geschlecht, Geburts-, ggf. Sterbedatum, Ort). Darunter:
+  - **Hauptkarte**: Umschalter HbA1c (LOINC 4548-4) / Blutdruck (Panel 85354-9) und Zeitraum 1J / 5J / Alles als
+    einfache Links mit den Query-Parametern `messung` (`hba1c` | `blutdruck`, Standard `hba1c`) und `zeitraum`
+    (`1j` | `5j` | `alles`, Standard `alles`); unbekannte Werte gelten als Standard. 1J/5J behalten Werte ab heute
+    minus 1 bzw. 5 Jahre (Server-Datum, Grenztag eingeschlossen, Teil-Daten als Jahres- bzw. Monatsanfang). Groß der
+    letzte Wert im Zeitraum (de-DE, Blutdruck als „systolisch/diastolisch Einheit“), daneben das **Delta-Badge**:
+    letzter minus vorletzter Wert im Zeitraum, auf höchstens 2 Nachkommastellen, mit „+“/„−“ bzw. „±0“ und dem Zusatz
+    „seit letzter Messung“ (Blutdruck z. B. „+4/−2“). Ab weniger als zwei Werten im Zeitraum entfällt es; die Farbe
+    ist neutral, ohne Bewertung der Richtung. Ohne Werte im Zeitraum: „Keine Werte im gewählten Zeitraum.“
+  - darunter ein zweispaltiges Raster: Donut **„Kontakte nach Art“** (Anzahl je `Encounter.class` wie geliefert,
+    fehlend = „ohne Angabe“, Grundlage sind die 20 neuesten Kontakte), Diagnosen und Medikation als **gruppierte,
+    aufklappbare Listen** („Aktiv“ / „Nicht aktiv“ mit Anzahl; Diagnosen beide offen, bei der Medikation „Nicht aktiv“
+    zugeklappt; Status, Daten, Verordnungen, Grund und Dosierung stehen in der Zeile) und die Beobachtungen (letzter
+    Wert je Messgröße mit Datum).
+  - zuletzt die Tabelle der 20 neuesten Kontakte als breite Karte. Jede Karte lädt ihre Daten selbst und zeigt
+    Lade-, Leer- und Fehlerzustand.
+- **Diagramme**: serverseitig gerenderte SVGs ohne JavaScript (Donut ebenso), x-Achse zeitproportional, je Diagramm höchstens die
   200 neuesten Werte. Unter jedem Diagramm stehen die Werte als aufklappbare Tabelle („Werte als Tabelle“,
   Textalternative).
-- **Chat-Panel** „Fragen an das Modell“ (rechts neben der Akte, unter ca. 900px darunter): Fragen zum geöffneten
+- **Chat-Panel** „Fragen an das Modell“ (Karte rechts neben der Akte, unter ca. 900px darunter; Fragen als Blasen in
+  der Markenfarbe, Antworten in hellem Indigo): Fragen zum geöffneten
   Patienten gehen an den Agent-Loop. Der Patientenbezug ist fest (die `patient_id` der Seite steht im System-Prompt,
   `search_patient` entfällt), Rückfragen beziehen sich auf die bisherigen Fragen und Antworten (höchstens die letzten
   10 Runden, ohne Tool-Ergebnisse). Unter jeder Antwort stehen die Tool-Aufrufe mit Name, Argumenten und Dauer, das
@@ -212,8 +236,9 @@ Ein Patient mit Diabetes/Hypertonie lässt sich so finden:
 - **Verbindungsabbruch** (z. B. Neustart der Web-App): ein deutscher Hinweis unten auf der Seite, nach erfolglosen
   Verbindungsversuchen mit Knopf „Neu laden“.
 
-Hell oder dunkel folgt der Systemeinstellung (`prefers-color-scheme`); alle Farben sind CSS-Variablen in
-`wwwroot/app.css`, einen eigenen Umschalter gibt es nicht.
+Hell oder dunkel folgt der Systemeinstellung (`prefers-color-scheme`); alle Farben sind die CSS-Variablen der Mockups
+(`--bg`, `--card`, `--text`, `--muted`, `--brand`, `--accent`, `--soft`, `--c1`…`--c4` u. a.) in `wwwroot/app.css`,
+Textkontrast mindestens 4.5:1 in beiden Modi; einen eigenen Umschalter gibt es nicht.
 
 Start mit dem App Host: `aspire run`, dann läuft die Ressource `fhir-web` unter <http://localhost:5280>.
 Einzeln neben einem laufenden HAPI (Default `http://localhost:8080/fhir/`, sonst `FHIR_URL` setzen):
@@ -280,7 +305,10 @@ PostgreSQL-Migrations zum Modell passen und `AddAppSettings` enthalten (ohne Ver
 `EfSettingsStoreTests` (SQLite) und `InMemorySettingsStoreTests` prüfen den Speicher der Modellwahl (leer, speichern,
 überschreiben, „Neustart“, erneuter Schema-Versuch), `ModelSettingsTests` das aktuelle Modell (Standard, gespeicherter
 Wert, Standard bei Datenbankfehler) und die Prüfung beim Speichern (nur exakt ein Name aus der Liste),
-`OllamaModelListTests` das Lesen der Modellliste aus `/api/tags` (Namen, leer, nicht erreichbar, Nicht-2xx). Dafür müssen weder
+`OllamaModelListTests` das Lesen der Modellliste aus `/api/tags` (Namen, leer, nicht erreichbar, Nicht-2xx).
+`TrendViewTests` prüfen die Hauptkarte der Akte (`TrendView`: Query-Werte mit Rückfall auf den Standard, Zeitraumfilter
+1J/5J/Alles mit Grenztag und Teil-Daten, letzter Wert und Delta in de-DE), `EncounterStatsTests` den Donut
+(`EncounterStats`: Zählung je Art, „ohne Angabe“, Sortierung, Summe, Segmente, leere Liste). Dafür müssen weder
 der FHIR-Server noch Ollama laufen.
 
 ## Ausblick: Übertragung auf Azure (nicht umgesetzt)

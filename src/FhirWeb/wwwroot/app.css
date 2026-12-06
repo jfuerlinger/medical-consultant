@@ -1,67 +1,62 @@
-/* Schlankes eigenes CSS: Karten-Dashboard, Dark/Light nach Systemeinstellung, Tabellen scrollen auf schmalen Bildschirmen in ihrem Container. */
+/* Eigenes CSS nach dem freigegebenen Entwurf (docs/design): Karten auf hellem Grund, Dark/Light nach Systemeinstellung,
+   unter 900px alles untereinander; Tabellen scrollen in ihrem Container. */
 *, *::before, *::after {
     box-sizing: border-box;
 }
 
-/* Alle Farben nur hier; Kontrast für Text mindestens 4.5:1 (WCAG AA) in beiden Modi */
+/* Outfit selbst gehostet (SIL Open Font License, fonts/OFL.txt); variable Schrift, Zeichensatz Latin */
+@font-face {
+    font-family: Outfit;
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("fonts/Outfit-Variable-latin.woff2") format("woff2");
+}
+
+/* Farb-Tokens aus den Mockups; Kontrast für Text mindestens 4.5:1 (WCAG AA) in beiden Modi */
 :root {
     color-scheme: light dark;
-    --bg: #f4f6f9;
-    --surface: #ffffff;
-    --surface-muted: #f3f5f8;
-    --text: #1f2328;
-    --muted: #57606a;
-    --link: #0b5cad;
-    --border: #d0d7de;
-    --shadow: rgb(31 35 40 / 0.06);
-    --notice-bg: #fff4ce;
-    --notice-text: #3b2f00;
-    --notice-border: #e0c56e;
+    --bg: #f3f6fd;
+    --card: #ffffff;
+    --text: #172447;
+    --muted: #5b6584;
+    --line: #e3e8f4;
+    --brand: #4a5fcc;
+    --accent: #3f54c4;
+    --soft: #e9edfb;
+    --c1: #7c4ddb;
+    --c2: #c2620a;
+    --c3: #2f7d57;
+    --c4: #2f6fd0;
+    --warn: #fff4ce;
+    --warntext: #3b2f00;
     --error: #b42318;
-    --button-bg: #0b5cad;
-    --button-text: #ffffff;
-    --chart-axis: #57606a;
-    --chart-grid: #e4e8ec;
-    --chart-1: #0b5cad;
-    --chart-2: #a34700;
-    --chat-question-bg: #e8f0fb;
-    --chat-question-border: #0b5cad;
-    --chat-code-bg: #f3f5f8;
-    --button-secondary-bg: #ffffff;
-    --button-secondary-text: #0b5cad;
+    --shadow: 0 1px 4px rgb(23 36 71 / 0.06);
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #0d1117;
-        --surface: #161b22;
-        --surface-muted: #1f2630;
-        --text: #e6edf3;
-        --muted: #9da7b3;
-        --link: #6cb6ff;
-        --border: #30363d;
-        --shadow: rgb(0 0 0 / 0.4);
-        --notice-bg: #3b2f00;
-        --notice-text: #ffe08a;
-        --notice-border: #6b5600;
+        --bg: #0e1222;
+        --card: #171c31;
+        --text: #e8ebf7;
+        --muted: #a3abc9;
+        --line: #2a3150;
+        --brand: #2c3877;
+        --accent: #9dacff;
+        --soft: #252d52;
+        --c1: #b794ff;
+        --c2: #ffa657;
+        --c3: #6fce9d;
+        --c4: #6cb6ff;
+        --warn: #3b2f00;
+        --warntext: #ffe08a;
         --error: #ff8a80;
-        --button-bg: #6cb6ff;
-        --button-text: #0d1117;
-        --chart-axis: #9da7b3;
-        --chart-grid: #2a313a;
-        --chart-1: #6cb6ff;
-        --chart-2: #ffa657;
-        --chat-question-bg: #13233a;
-        --chat-question-border: #6cb6ff;
-        --chat-code-bg: #1f2630;
-        --button-secondary-bg: #161b22;
-        --button-secondary-text: #6cb6ff;
     }
 }
 
 body {
     margin: 0;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: Outfit, system-ui, sans-serif;
     font-size: 15px;
     line-height: 1.45;
     color: var(--text);
@@ -70,7 +65,12 @@ body {
 }
 
 a {
-    color: var(--link);
+    color: var(--accent);
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }
 
 h1:focus {
@@ -78,13 +78,14 @@ h1:focus {
 }
 
 h1 {
-    font-size: 1.5rem;
-    margin: 0 0 1rem;
+    font-size: 32px;
+    margin: 0 0 14px;
 }
 
 h2 {
-    font-size: 1.15rem;
-    margin: 0 0 0.75rem;
+    font-size: 22px;
+    font-weight: 600;
+    margin: 0 0 14px;
 }
 
 /* Hinweis: immer sichtbar, bleibt beim Scrollen oben */
@@ -93,10 +94,10 @@ h2 {
     top: 0;
     z-index: 10;
     margin: 0;
-    padding: 0.4rem 1rem;
-    color: var(--notice-text);
-    background: var(--notice-bg);
-    border-bottom: 1px solid var(--notice-border);
+    padding: 6px 16px;
+    color: var(--warntext);
+    background: var(--warn);
+    font-size: 14px;
     font-weight: 600;
     text-align: center;
 }
@@ -105,148 +106,447 @@ h2 {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1.5rem;
-    padding: 0.75rem max(1rem, calc((100% - 1200px) / 2 + 1rem));
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    box-shadow: 0 1px 3px var(--shadow);
+    gap: 8px 32px;
+    padding: 14px 24px;
+    color: #fff;
+    background: var(--brand);
+}
+
+.site-header a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.site-header a:hover {
+    text-decoration: underline;
+}
+
+.site-header a:focus-visible {
+    outline-color: #fff;
 }
 
 .site-title {
-    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-size: 21px;
     font-weight: 700;
-    color: inherit;
-    text-decoration: none;
 }
 
 .site-header nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1rem;
+    gap: 0 24px;
+    font-weight: 500;
 }
 
 .site-header nav a {
-    font-weight: 600;
-    text-decoration: none;
-}
-
-.site-header nav a:hover {
-    text-decoration: underline;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
 }
 
 main {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 1.25rem 1rem 2rem;
+    padding: 24px;
 }
 
 .site-footer {
-    padding: 1rem;
+    padding: 16px 24px;
     color: var(--muted);
-    border-top: 1px solid var(--border);
-    font-size: 0.85rem;
+    border-top: 1px solid var(--line);
+    font-size: 14px;
     text-align: center;
+}
+
+/* Seitenraster: linke Navigation, Inhalt, in der Akte rechts der Chat */
+.page {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    align-items: start;
+    gap: 20px;
+}
+
+.page.record {
+    grid-template-columns: 11rem minmax(0, 1fr) 22rem;
+}
+
+.content {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+}
+
+.side-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.side-nav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.side-nav a:hover {
+    text-decoration: underline;
+}
+
+.side-nav a.active {
+    color: var(--text);
+    background: var(--card);
+    font-weight: 600;
 }
 
 .card {
     min-width: 0;
-    margin-bottom: 1rem;
-    padding: 1rem 1.25rem;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: 0 1px 3px var(--shadow);
+    padding: 24px;
+    background: var(--card);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
 }
 
 .card > :last-child {
     margin-bottom: 0;
 }
 
-/* Akte: Kopf und breite Tabellen über die volle Breite, sonst zwei Spalten; schmal einspaltig */
-.dashboard {
+/* Anker der Tab-Leiste: Karte nicht unter dem klebenden Hinweis verstecken */
+.data-section {
+    scroll-margin-top: 56px;
+}
+
+.card-note {
+    margin: -8px 0 14px;
+    color: var(--muted);
+}
+
+/* Akte: Tab-Leiste mit Ankern auf die Abschnitte, Stammdaten rechts */
+.record-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 28px;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--line);
+}
+
+.record-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 28px;
+}
+
+.record-tabs a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+    color: var(--muted);
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
+    border-bottom: 3px solid transparent;
+}
+
+.record-tabs a:hover {
+    color: var(--text);
+}
+
+.record-tabs a.active {
+    color: var(--accent);
+    font-weight: 600;
+    border-bottom-color: var(--accent);
+}
+
+.record-person {
+    margin: 0 0 0 auto;
+    padding: 10px 0;
+    color: var(--muted);
+}
+
+/* Name als Seitenüberschrift (Fokusziel beim Navigieren), optisch wie fetter Fließtext */
+.record-person h1 {
+    display: inline;
+    margin: 0;
+    color: var(--text);
+    font-size: inherit;
+    font-weight: 700;
+}
+
+/* Unter der Hauptkarte zwei Spalten, wenn Platz ist */
+.record-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    align-items: start;
+    gap: 20px;
 }
 
-.dashboard > .card {
-    margin-bottom: 0;
+/* Hauptkarte: Umschalter als Links, letzter Wert groß, Delta neutral */
+.switches {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
 }
 
-.dashboard > .patient-card,
-.dashboard > .wide {
-    grid-column: 1 / -1;
+.segments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
 }
 
-@media (max-width: 900px) {
-    .dashboard {
-        grid-template-columns: minmax(0, 1fr);
-    }
+.segment {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    color: var(--muted);
+    font-weight: 500;
+    text-decoration: none;
 }
 
-/* Akte mit Chat-Panel: über 900px Panel als Seitenspalte rechts, darunter einspaltig unter der Akte */
-.patient-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
+.segment:hover {
+    color: var(--text);
 }
 
-@media (min-width: 901px) {
-    .patient-layout {
-        grid-template-columns: minmax(0, 1fr) 24rem;
-        align-items: start;
-    }
+.segment[aria-current] {
+    color: var(--accent);
+    background: var(--soft);
 }
 
-/* Neben dem Panel reicht die Breite (main max. 1200px) nur für eine Kartenspalte */
-.patient-layout .dashboard {
-    grid-template-columns: minmax(0, 1fr);
+.latest {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 18px;
 }
 
-@media (max-width: 480px) {
-    main {
-        padding: 1rem 0.75rem 1.5rem;
-    }
-
-    .card {
-        padding: 0.85rem;
-    }
-
-    /* SVG schrumpft mit, Beschriftung in SVG-Einheiten daher größer */
-    .chart .chart-label {
-        font-size: 16px;
-    }
+.latest-value {
+    font-size: 44px;
+    font-weight: 700;
+    line-height: 1;
 }
 
+.delta {
+    padding: 6px 12px;
+    border-radius: 10px;
+    color: var(--accent);
+    background: var(--soft);
+    font-weight: 600;
+}
+
+.latest-caption {
+    margin: 4px 0 18px;
+    color: var(--muted);
+}
+
+.data-section > .switches + .state {
+    margin-top: 18px;
+}
+
+/* Donut "Kontakte nach Art" */
+.donut {
+    display: block;
+    width: 100%;
+    max-width: 230px;
+    margin: 0 auto;
+}
+
+.donut-segment {
+    fill: none;
+    stroke-width: 28;
+}
+
+.donut-total {
+    fill: var(--text);
+    font-size: 34px;
+    font-weight: 700;
+}
+
+.donut-caption {
+    fill: var(--muted);
+    font-size: 13px;
+}
+
+.donut-segment.c1 { stroke: var(--c1); }
+.donut-segment.c2 { stroke: var(--c2); }
+.donut-segment.c3 { stroke: var(--c3); }
+.donut-segment.c4 { stroke: var(--c4); }
+.swatch.c1 { background: var(--c1); }
+.swatch.c2 { background: var(--c2); }
+.swatch.c3 { background: var(--c3); }
+.swatch.c4 { background: var(--c4); }
+
+.donut-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.donut-legend li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.donut-legend strong {
+    margin-left: auto;
+}
+
+.swatch {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+/* Gruppierte, aufklappbare Listen (Diagnosen, Medikation) und Beobachtungen */
+.group summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    min-height: 48px;
+    border-top: 1px solid var(--line);
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+}
+
+.group summary::-webkit-details-marker {
+    display: none;
+}
+
+/* Eigenes Aufklapp-Zeichen, da display: flex das Standard-Dreieck entfernt */
+.group summary > :first-child::before {
+    content: "▸";
+    display: inline-block;
+    width: 1.2em;
+    color: var(--muted);
+}
+
+.group[open] summary > :first-child::before {
+    content: "▾";
+}
+
+.rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 16px;
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+}
+
+.group .row {
+    padding-left: 28px;
+}
+
+.row-meta {
+    margin-left: auto;
+    color: var(--muted);
+    text-align: right;
+}
+
+.row-meta strong {
+    color: var(--text);
+}
+
+.row-detail {
+    flex-basis: 100%;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+/* Startseite: Suche und Ergebnistabelle */
 .search {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 10px;
 }
 
-.search input {
-    flex: 1 1 12rem;
-    max-width: 24rem;
+.search label {
+    font-weight: 600;
+}
+
+.search input,
+.settings-form select {
+    flex: 1 1 220px;
     min-width: 0;
-    padding: 0.35rem 0.5rem;
+    min-height: 44px;
+    padding: 0 14px;
     font: inherit;
     color: var(--text);
-    background: var(--surface);
+    background: var(--card);
     border: 1px solid var(--muted);
-    border-radius: 6px;
+    border-radius: 10px;
 }
 
-.search button {
-    padding: 0.35rem 0.9rem;
+.search button,
+.settings-form button,
+.chat-actions button,
+#components-reconnect-modal button {
+    min-height: 44px;
+    padding: 0 24px;
     font: inherit;
     font-weight: 600;
-    color: var(--button-text);
-    background: var(--button-bg);
-    border: 1px solid var(--button-bg);
-    border-radius: 6px;
+    color: #fff;
+    background: var(--brand);
+    border: 0;
+    border-radius: 10px;
     cursor: pointer;
+}
+
+.patient-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.patient-link:hover {
+    text-decoration: underline;
+}
+
+.initials {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    color: var(--accent);
+    background: var(--soft);
+}
+
+.patients td {
+    padding: 12px 8px;
+    vertical-align: middle;
+}
+
+.patients td + td {
+    color: var(--muted);
+    white-space: nowrap;
 }
 
 .state {
@@ -258,7 +558,7 @@ main {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 10px;
 }
 
 .settings-form label {
@@ -266,26 +566,7 @@ main {
 }
 
 .settings-form select {
-    flex: 1 1 12rem;
     max-width: 24rem;
-    min-width: 0;
-    padding: 0.35rem 0.5rem;
-    font: inherit;
-    color: var(--text);
-    background: var(--surface);
-    border: 1px solid var(--muted);
-    border-radius: 6px;
-}
-
-.settings-form button {
-    padding: 0.35rem 0.9rem;
-    font: inherit;
-    font-weight: 600;
-    color: var(--button-text);
-    background: var(--button-bg);
-    border: 1px solid var(--button-bg);
-    border-radius: 6px;
-    cursor: pointer;
 }
 
 .settings-form button:disabled {
@@ -302,26 +583,6 @@ main {
     font-weight: 600;
 }
 
-.patient-card h1 {
-    margin-bottom: 0.5rem;
-}
-
-.patient-head {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 2rem;
-    margin: 0;
-}
-
-.patient-head dt {
-    font-size: 0.8rem;
-    color: var(--muted);
-}
-
-.patient-head dd {
-    margin: 0;
-}
-
 .table-scroll {
     overflow-x: auto;
     max-width: 100%;
@@ -333,15 +594,17 @@ table {
 }
 
 th, td {
-    padding: 0.35rem 0.6rem;
-    border-bottom: 1px solid var(--border);
+    padding: 8px;
+    border-top: 1px solid var(--line);
     text-align: left;
     vertical-align: top;
 }
 
 th {
-    background: var(--surface-muted);
+    color: var(--muted);
+    font-weight: 500;
     white-space: nowrap;
+    border-top: 0;
 }
 
 td {
@@ -354,8 +617,11 @@ td.date {
 }
 
 /* Verlaufsdiagramme: SVG skaliert mit der Karte */
+/* Das SVG schrumpft mit der Karte (viewBox 800 breit); die Beschriftung in SVG-Einheiten wächst daher stufenweise mit
+   schmalerem Diagramm, damit sie bei jeder Breite mindestens etwa 11px groß bleibt */
 .chart {
     margin: 0;
+    container-type: inline-size;
 }
 
 .chart > svg {
@@ -365,62 +631,75 @@ td.date {
 }
 
 .chart-grid {
-    stroke: var(--chart-grid);
+    stroke: var(--line);
     stroke-width: 1;
 }
 
 .chart-axis {
-    stroke: var(--chart-axis);
+    stroke: var(--muted);
     stroke-width: 1;
 }
 
 .chart-label {
     fill: var(--muted);
-    font-size: 12px;
+    font-size: 15px;
+}
+
+@container (max-width: 599px) {
+    .chart-label {
+        font-size: 22px;
+    }
+}
+
+@container (max-width: 399px) {
+    .chart-label {
+        font-size: 30px;
+    }
 }
 
 .chart .series {
     fill: none;
-    stroke-width: 2;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
 }
 
 .chart .series.marker {
-    stroke: var(--surface);
+    stroke: var(--card);
     stroke-width: 1;
 }
 
 .chart .series-0 {
-    stroke: var(--chart-1);
+    stroke: var(--c1);
 }
 
 .chart .series-1 {
-    stroke: var(--chart-2);
+    stroke: var(--c4);
     stroke-dasharray: 6 4;
 }
 
 .chart .series-0.marker {
-    fill: var(--chart-1);
+    fill: var(--c1);
 }
 
 .chart .series-1.marker {
-    fill: var(--chart-2);
+    fill: var(--c4);
     stroke-dasharray: none;
 }
 
 .chart-legend {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1.25rem;
-    margin: 0.5rem 0 0;
+    gap: 4px 20px;
+    margin: 8px 0 0;
     padding: 0;
     list-style: none;
-    font-size: 0.9rem;
+    font-size: 14px;
 }
 
 .chart-legend li {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 6px;
 }
 
 .chart-legend svg {
@@ -429,76 +708,85 @@ td.date {
 }
 
 .chart details {
-    margin-top: 0.75rem;
+    margin-top: 10px;
 }
 
 .chart summary {
     cursor: pointer;
-    color: var(--link);
+    color: var(--accent);
+    font-weight: 500;
 }
 
-/* Chat-Panel */
+/* Chat-Panel: rechte Spalte, Fragen als Blasen in der Markenfarbe, Antworten in --soft */
 .chat {
-    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
-.chat h2 {
-    margin-bottom: 0.25rem;
+.chat > * {
+    margin: 0;
 }
 
 .chat-model {
-    margin: 0 0 0.75rem;
     color: var(--muted);
-    font-size: 0.9rem;
 }
 
 .chat-history {
-    margin: 0 0 0.75rem;
     padding: 0;
     list-style: none;
 }
 
+.chat-round {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
 .chat-round + .chat-round {
-    margin-top: 1rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--border);
+    margin-top: 16px;
 }
 
 .chat-question {
-    margin: 0 0 0.5rem;
-    padding: 0.4rem 0.6rem;
-    background: var(--chat-question-bg);
-    border-left: 3px solid var(--chat-question-border);
-    border-radius: 4px;
-    font-weight: 600;
+    align-self: flex-end;
+    max-width: 85%;
+    margin: 0;
+    padding: 10px 14px;
+    color: #fff;
+    background: var(--brand);
+    border-radius: 16px 16px 4px 16px;
     white-space: pre-wrap;
 }
 
 .chat-answer {
-    margin: 0 0 0.5rem;
+    margin: 0;
+    padding: 10px 14px;
+    background: var(--soft);
+    border-radius: 16px 16px 16px 4px;
     white-space: pre-wrap;
 }
 
 .chat-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: 0.85rem;
+    font-size: 14px;
 }
 
 .chat-tool {
-    margin-top: 0.4rem;
-    padding: 0.4rem 0.6rem;
-    background: var(--surface-muted);
-    border: 1px solid var(--border);
-    border-radius: 6px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
 }
 
 .chat-tool-head {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 0 0.5rem;
+    gap: 0 8px;
     font-weight: 600;
 }
 
@@ -510,80 +798,115 @@ td.date {
 
 .chat-args {
     display: block;
-    margin-top: 0.2rem;
+    margin-top: 2px;
     overflow-wrap: anywhere;
 }
 
 .chat-tool summary {
     cursor: pointer;
-    color: var(--link);
+    color: var(--accent);
 }
 
 .chat-tool pre {
     max-height: 16rem;
-    margin: 0.3rem 0 0;
-    padding: 0.4rem;
+    margin: 4px 0 0;
+    padding: 6px;
     overflow: auto;
-    background: var(--chat-code-bg);
-    border-radius: 4px;
+    background: var(--soft);
+    border-radius: 6px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
 
 .chat-status {
-    margin: 0 0 0.5rem;
     color: var(--muted);
 }
 
 .chat-status:empty {
-    margin: 0;
+    display: none;
 }
 
 .chat-input label {
     display: block;
-    margin-bottom: 0.25rem;
+    margin: 8px 0 4px;
     font-weight: 600;
 }
 
 .chat-input textarea {
     display: block;
     width: 100%;
-    padding: 0.35rem 0.5rem;
+    padding: 10px 12px;
     font: inherit;
     color: var(--text);
-    background: var(--surface);
+    background: var(--card);
     border: 1px solid var(--muted);
-    border-radius: 6px;
+    border-radius: 12px;
     resize: vertical;
 }
 
 .chat-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 0.5rem;
+    gap: 8px;
+    margin-top: 12px;
 }
 
 .chat-actions button {
-    padding: 0.35rem 0.9rem;
-    font: inherit;
-    font-weight: 600;
-    color: var(--button-text);
-    background: var(--button-bg);
-    border: 1px solid var(--button-bg);
-    border-radius: 6px;
-    cursor: pointer;
+    padding: 0 20px;
 }
 
 .chat-actions button.secondary {
-    color: var(--button-secondary-text);
-    background: var(--button-secondary-bg);
+    padding: 0 16px;
+    color: var(--accent);
+    background: transparent;
+    border: 1px solid var(--line);
 }
 
 .chat textarea:disabled,
 .chat-actions button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+/* Unter etwa 900px alles untereinander: Navigation als Zeile, Chat unter der Akte */
+@media (max-width: 900px) {
+    .page,
+    .page.record {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .side-nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .record-person {
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 480px) {
+    main {
+        padding: 16px 12px;
+    }
+
+    .site-header,
+    .record-bar {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+
+    .record-tabs {
+        gap: 0 18px;
+    }
+
+    .card {
+        padding: 16px;
+    }
+
+    h1 {
+        font-size: 26px;
+    }
 }
 
 /* Eigene Anzeige bei Verbindungsabbruch des Chat-Panels; Blazor setzt die Klassen components-reconnect-* */
@@ -594,12 +917,12 @@ td.date {
     left: 50%;
     z-index: 20;
     width: min(28rem, calc(100% - 2rem));
-    padding: 0.75rem 1rem;
+    padding: 12px 16px;
     color: var(--text);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    box-shadow: 0 2px 8px var(--shadow);
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: 0 2px 8px rgb(23 36 71 / 0.2);
     transform: translateX(-50%);
 }
 
@@ -608,15 +931,7 @@ td.date {
 }
 
 #components-reconnect-modal button {
-    margin-top: 0.5rem;
-    padding: 0.35rem 0.9rem;
-    font: inherit;
-    font-weight: 600;
-    color: var(--button-text);
-    background: var(--button-bg);
-    border: 1px solid var(--button-bg);
-    border-radius: 6px;
-    cursor: pointer;
+    margin-top: 8px;
 }
 
 #components-reconnect-modal.components-reconnect-show,
